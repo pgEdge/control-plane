@@ -72,9 +72,9 @@
 - name: Warn when no pgEdge client certificate was supplied
   ansible.builtin.debug:
     msg: >-
-      No pgEdge client certificate supplied: the repositories stay disabled and
-      pgEdge packages will not install. Set pgedge_client_cert and
-      pgedge_client_key.
+      No pgEdge client certificate supplied for this run. Any existing
+      repository configuration is left as it is, and installing pgEdge packages
+      may fail. Set pgedge_client_cert and pgedge_client_key.
   when: not (pgedge_client_cert | default('') | length > 0
              and pgedge_client_key | default('') | length > 0)
 

@@ -34,10 +34,6 @@
     replace: release
   when: not (use_staging_packages | bool)
   register: repo_reconfigured_to_release
-- name: Update apt cache again
-  ansible.builtin.apt:
-    update_cache: yes
-  changed_when: false
 - name: Install the pgEdge client certificate and enable the repositories
   when: pgedge_client_cert | default('') | length > 0
         and pgedge_client_key | default('') | length > 0
@@ -76,11 +72,16 @@
 - name: Warn when no pgEdge client certificate was supplied
   ansible.builtin.debug:
     msg: >-
-      No pgEdge client certificate supplied: the repositories stay disabled and
-      pgEdge packages will not install. Set pgedge_client_cert and
-      pgedge_client_key.
+      No pgEdge client certificate supplied for this run. Any existing
+      repository configuration is left as it is, and installing pgEdge packages
+      may fail. Set pgedge_client_cert and pgedge_client_key.
   when: not (pgedge_client_cert | default('') | length > 0
              and pgedge_client_key | default('') | length > 0)
+
+- name: Update apt cache again
+  ansible.builtin.apt:
+    update_cache: yes
+  changed_when: false
 
 - name: Track configured Spock major for reinstall detection
   ansible.builtin.copy:
