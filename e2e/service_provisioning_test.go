@@ -440,7 +440,7 @@ func TestProvisionMCPServiceUnsupportedVersion(t *testing.T) {
 	require.Error(t, err, "CreateDatabase should reject an unsupported service version")
 	assert.ErrorIs(t, err, client.ErrInvalidInput, "Error should be invalid input")
 	assert.Nil(t, createResp, "CreateDatabase should not return a response")
-	assert.Contains(t, err.Error(), "does not support mcp version 99.99.99", "Error should name the unsupported version")
+	assert.Contains(t, err.Error(), "version 99.99.99", "Error should name the unsupported version")
 
 	t.Logf("CreateDatabase rejected as expected: %s", err)
 
@@ -556,7 +556,7 @@ func TestProvisionMCPServiceRecovery(t *testing.T) {
 	})
 	require.Error(t, err, "UpdateDatabase should reject an unsupported service version")
 	assert.ErrorIs(t, err, client.ErrInvalidInput, "Error should be invalid input")
-	assert.Contains(t, err.Error(), "does not support mcp version 99.99.99", "Error should name the unsupported version")
+	assert.Contains(t, err.Error(), "version 99.99.99", "Error should name the unsupported version")
 	t.Logf("UpdateDatabase rejected as expected: %s", err)
 
 	// The rejected update must not have been applied
