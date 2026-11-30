@@ -248,20 +248,25 @@ func (o *Orchestrator) installedServiceVersion(svc *database.ServiceSpec) (strin
 }
 
 // ValidateServiceSpecs checks the given services against the services that are
-// installed on this host right now. It returns one error message per service
-// that can't run on this host.
-func (o *Orchestrator) ValidateServiceSpecs(ctx context.Context, services []*database.ServiceSpec) []string {
+// installed on this host right now. It returns the installed version of each
+// valid service, keyed by service ID, and one error message per service that
+// can't run on this host.
+func (o *Orchestrator) ValidateServiceSpecs(ctx context.Context, services []*database.ServiceSpec) (map[string]string, []string) {
 	ctx, cancel := context.WithTimeout(ctx, serviceHealthCheckTimeout)
 	defer cancel()
 
 	installed, probeErr := o.versionsProbe.InstalledServices(ctx)
+	versions := map[string]string{}
 	var errs []string
 	for _, svc := range services {
-		if _, err := checkInstalledServiceVersion(svc, installed, probeErr); err != nil {
+		version, err := checkInstalledServiceVersion(svc, installed, probeErr)
+		if err != nil {
 			errs = append(errs, fmt.Sprintf("service %q: %v", svc.ServiceID, err))
+			continue
 		}
+		versions[svc.ServiceID] = version
 	}
-	return errs
+	return versions, errs
 }
 
 // servicePackageNames maps each service type to the package that installs it.

@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/cschleiden/go-workflows/workflow"
 
 	"github.com/pgEdge/control-plane/server/internal/database"
+	"github.com/pgEdge/control-plane/server/internal/host"
 	"github.com/pgEdge/control-plane/server/internal/workflows/activities"
 )
 
@@ -52,6 +54,7 @@ func (w *Workflows) ValidateSpec(ctx workflow.Context, input *ValidateSpecInput)
 	}
 
 	var futures []workflow.Future[*activities.ValidateInstanceSpecsOutput]
+	var futureHostIDs []string
 	// Sorted so that errors are reported in a consistent order.
 	for _, hostID := range slices.Sorted(maps.Keys(instancesByHost)) {
 		grp := instancesByHost[hostID]
@@ -67,18 +70,26 @@ func (w *Workflows) ValidateSpec(ctx workflow.Context, input *ValidateSpecInput)
 
 		future := w.Activities.ExecuteValidateInstanceSpecs(ctx, hostID, input)
 		futures = append(futures, future)
+		futureHostIDs = append(futureHostIDs, hostID)
 	}
 
 	overallResult := &ValidateSpecOutput{Valid: true}
 
 	var allErrors []error
-	for _, instanceFuture := range futures {
+	var serviceVersions []hostServiceVersions
+	for i, instanceFuture := range futures {
 		output, err := instanceFuture.Get(ctx)
 		if err != nil {
 			allErrors = append(allErrors, err)
 			continue
 		}
 		overallResult.merge(output.Results)
+		if len(output.ServiceVersions) > 0 {
+			serviceVersions = append(serviceVersions, hostServiceVersions{
+				hostID:   futureHostIDs[i],
+				versions: output.ServiceVersions,
+			})
+		}
 	}
 
 	if err := errors.Join(allErrors...); err != nil {
@@ -86,8 +97,46 @@ func (w *Workflows) ValidateSpec(ctx workflow.Context, input *ValidateSpecInput)
 		return nil, fmt.Errorf("failed to validate instances: %w", err)
 	}
 
+	if errs := latestServiceVersionErrors(input.Spec.Services, serviceVersions); len(errs) > 0 {
+		overallResult.Valid = false
+		overallResult.Errors = append(overallResult.Errors, errs...)
+	}
+
 	logger.Info("instance validation succeeded")
 	return overallResult, nil
+}
+
+type hostServiceVersions struct {
+	hostID   string
+	versions map[string]string
+}
+
+// latestServiceVersionErrors returns an error for each service that uses
+// "latest" and would run different versions on different hosts. Each host
+// resolves "latest" to the version that's installed on it, so the hosts must
+// agree for every instance to run the same version.
+func latestServiceVersionErrors(services []*database.ServiceSpec, hosts []hostServiceVersions) []string {
+	var errs []string
+	for _, svc := range services {
+		if svc.Version != host.ServiceVersionLatest {
+			continue
+		}
+		var found []string
+		distinct := map[string]bool{}
+		for _, h := range hosts {
+			if version, ok := h.versions[svc.ServiceID]; ok {
+				found = append(found, fmt.Sprintf("%s has %s", h.hostID, version))
+				distinct[version] = true
+			}
+		}
+		if len(distinct) > 1 {
+			errs = append(errs, fmt.Sprintf(
+				"service %q: hosts have different versions of %s installed (%s). install the same version on every host or request a specific version",
+				svc.ServiceID, svc.ServiceType, strings.Join(found, ", "),
+			))
+		}
+	}
+	return errs
 }
 
 type hostGroup struct {

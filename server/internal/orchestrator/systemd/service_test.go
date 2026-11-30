@@ -177,7 +177,7 @@ func TestValidateServiceSpecs(t *testing.T) {
 	require.NoError(t, err)
 	o := &Orchestrator{versionsProbe: probe}
 
-	errs := o.ValidateServiceSpecs(t.Context(), []*database.ServiceSpec{
+	versions, errs := o.ValidateServiceSpecs(t.Context(), []*database.ServiceSpec{
 		{ServiceID: "api", ServiceType: "postgrest", Version: "latest"},
 		{ServiceID: "old-api", ServiceType: "postgrest", Version: "14.5"},
 		{ServiceID: "mcp-server", ServiceType: "mcp", Version: "latest"},
@@ -188,4 +188,5 @@ func TestValidateServiceSpecs(t *testing.T) {
 		`service "mcp-server": mcp is not installed on this host. install the pgedge-postgres-mcp package`,
 		`service "rag": rag is not installed on this host. install the pgedge-rag-server2 package`,
 	}, errs)
+	assert.Equal(t, map[string]string{"api": "14.18"}, versions)
 }

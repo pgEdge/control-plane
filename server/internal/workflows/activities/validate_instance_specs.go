@@ -20,6 +20,10 @@ type ValidateInstanceSpecsInput struct {
 
 type ValidateInstanceSpecsOutput struct {
 	Results []*database.ValidationResult `json:"results"`
+	// ServiceVersions maps each valid service's ID to the version that it will
+	// run on this host. It's only set by orchestrators that check services on
+	// the host.
+	ServiceVersions map[string]string `json:"service_versions,omitempty"`
 }
 
 func (a *Activities) ExecuteValidateInstanceSpecs(
@@ -76,8 +80,11 @@ func (a *Activities) ValidateInstanceSpecs(ctx context.Context, input *ValidateI
 	if err != nil {
 		return nil, fmt.Errorf("instance spec validation failed: %w", err)
 	}
+	var serviceVersions map[string]string
 	if len(input.Services) > 0 {
-		if errs := a.Orchestrator.ValidateServiceSpecs(ctx, input.Services); len(errs) > 0 {
+		var errs []string
+		serviceVersions, errs = a.Orchestrator.ValidateServiceSpecs(ctx, input.Services)
+		if len(errs) > 0 {
 			results = append(results, &database.ValidationResult{
 				HostID: a.Config.HostID,
 				Errors: errs,
@@ -87,6 +94,7 @@ func (a *Activities) ValidateInstanceSpecs(ctx context.Context, input *ValidateI
 
 	logger.Info("instance spec validation completed")
 	return &ValidateInstanceSpecsOutput{
-		Results: results,
+		Results:         results,
+		ServiceVersions: serviceVersions,
 	}, nil
 }

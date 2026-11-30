@@ -62,8 +62,8 @@ func (s *stubOrchestrator) ExecuteInstanceCommand(context.Context, io.Writer, st
 func (s *stubOrchestrator) ValidateInstanceSpecs(context.Context, []*database.InstanceSpecChange) ([]*database.ValidationResult, error) {
 	return nil, nil
 }
-func (s *stubOrchestrator) ValidateServiceSpecs(context.Context, []*database.ServiceSpec) []string {
-	return nil
+func (s *stubOrchestrator) ValidateServiceSpecs(context.Context, []*database.ServiceSpec) (map[string]string, []string) {
+	return nil, nil
 }
 func (s *stubOrchestrator) StopInstance(context.Context, string) error  { return nil }
 func (s *stubOrchestrator) StartInstance(context.Context, string) error { return nil }

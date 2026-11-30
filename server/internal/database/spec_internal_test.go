@@ -242,13 +242,14 @@ func TestValidateServiceHosts(t *testing.T) {
 			}(),
 		},
 		{
-			name: "latest with different defaults on systemd hosts",
+			// The ValidateSpec workflow compares the installed versions
+			// across hosts, since these host records can be out of date.
+			name: "systemd hosts check latest agreement on the hosts",
 			service: func() *ServiceSpec {
 				svc := postgrest("latest", "host-systemd", "host-systemd-2")
 				svc.Port = utils.PointerTo(0)
 				return svc
 			}(),
-			expectedErr: `service "api": unable to resolve version latest: hosts have different default versions of service type "postgrest": 'host-systemd' has 14.5 and 'host-systemd-2' has 14.10`,
 		},
 		{
 			name:    "host without supported services is not validated",

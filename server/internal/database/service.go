@@ -688,11 +688,8 @@ func validateServiceHosts(services []*ServiceSpec, hostsByID map[string]*host.Ho
 			if h.Orchestrator == config.OrchestratorSystemD {
 				// This host record can be up to a host monitor interval old,
 				// so the ValidateSpec workflow checks the installed services
-				// on the host itself. We still check that the hosts agree on
-				// the version that "latest" resolves to below.
-				if h.DefaultServiceVersions[svc.ServiceType] != "" {
-					knownHosts = append(knownHosts, h)
-				}
+				// on the host itself, including that the hosts agree on the
+				// version that "latest" resolves to.
 				continue
 			}
 			if svc.swarmImageOverride() != "" {
