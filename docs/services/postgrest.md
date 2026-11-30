@@ -260,17 +260,20 @@ NOTIFY pgrst, 'reload schema';
 ```
 
 The `NOTIFY` command works with both the Docker Swarm and systemd
-orchestrators. Each PostgREST instance listens for the notification on the
-Postgres primary that the instance connects to; this is usually the primary
-of the node on the same host. Spock does not replicate notifications between
-nodes. In a multi-node database, run the command on every primary that a
-PostgREST instance uses. To find those primaries, run the following query on
-each node's primary:
+orchestrators. Run the command while connected to the database that
+PostgREST serves; Postgres delivers notifications only within a single
+database. Each PostgREST instance listens on the Postgres primary that the
+instance connects to; this is usually the primary of the node on the same
+host. Spock does not replicate notifications between nodes. In a multi-node
+database, run the command on every primary that a PostgREST instance uses,
+after the schema change has replicated to that node. To find those
+primaries, run the following query on each node's primary:
 
 ```sql
-SELECT client_addr, application_name
+SELECT datname, client_addr, application_name
 FROM pg_stat_activity
-WHERE application_name ILIKE '%postgrest%';
+WHERE application_name ILIKE '%postgrest%'
+  AND datname = current_database();
 ```
 
 The Control Plane does not expose the PostgREST admin server on the host.
