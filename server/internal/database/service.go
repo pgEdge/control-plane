@@ -665,19 +665,23 @@ func (s *Service) PopulateSpecDefaults(ctx context.Context, spec, current *Spec)
 }
 
 // validateServiceHosts validates that every service's host IDs refer to
-// registered hosts that can run the requested service version.
+// registered hosts that can run the requested service version. It returns
+// every problem it finds, rather than only the first one.
 func validateServiceHosts(services []*ServiceSpec, hostsByID map[string]*host.Host) error {
+	var errs []error
 	for _, svc := range services {
 		var knownHosts []*host.Host
 		for _, hostID := range svc.HostIDs {
 			h, ok := hostsByID[hostID]
 			if !ok {
-				return fmt.Errorf("service %q: host %s not found", svc.ServiceID, hostID)
+				errs = append(errs, fmt.Errorf("service %q: host %s not found", svc.ServiceID, hostID))
+				continue
 			}
 			if h.Orchestrator == config.OrchestratorSystemD && svc.Port == nil {
 				// systemd service instances listen on the host directly, so
 				// they're unreachable without a port.
-				return fmt.Errorf("service %q: port is required for host %s, which uses the systemd orchestrator. set it to 0 to assign a random port", svc.ServiceID, h.ID)
+				errs = append(errs, fmt.Errorf("service %q: port is required for host %s, which uses the systemd orchestrator. set it to 0 to assign a random port", svc.ServiceID, h.ID))
+				continue
 			}
 			if h.SupportedServices == nil {
 				// This host's record was written by a Control Plane version
@@ -690,7 +694,8 @@ func validateServiceHosts(services []*ServiceSpec, hostsByID map[string]*host.Ho
 				continue
 			}
 			if !h.SupportsService(svc.ServiceType, svc.Version) {
-				return fmt.Errorf("service %q: host %s does not support %s version %s", svc.ServiceID, h.ID, svc.ServiceType, svc.Version)
+				errs = append(errs, unsupportedServiceError(svc, h))
+				continue
 			}
 			knownHosts = append(knownHosts, h)
 		}
@@ -699,12 +704,26 @@ func validateServiceHosts(services []*ServiceSpec, hostsByID map[string]*host.Ho
 			// hosts' defaults, but each host resolves it to its own default,
 			// so they must agree for every instance to run the same version.
 			if _, err := host.CommonDefaultServiceVersion(svc.ServiceType, knownHosts...); err != nil {
-				return fmt.Errorf("service %q: unable to resolve version %s: %w", svc.ServiceID, svc.Version, err)
+				errs = append(errs, fmt.Errorf("service %q: unable to resolve version %s: %w", svc.ServiceID, svc.Version, err))
 			}
 		}
 	}
 
-	return nil
+	return errors.Join(errs...)
+}
+
+// unsupportedServiceError returns the error for a host that can't run the
+// given service version. A systemd host only supports the version of each
+// service that's installed on it, while a swarm host supports the versions in
+// the version manifest.
+func unsupportedServiceError(svc *ServiceSpec, h *host.Host) error {
+	if h.Orchestrator != config.OrchestratorSystemD {
+		return fmt.Errorf("service %q: host %s does not support %s version %s", svc.ServiceID, h.ID, svc.ServiceType, svc.Version)
+	}
+	if svc.Version == host.ServiceVersionLatest {
+		return fmt.Errorf("service '%s' is not installed on host '%s'", svc.ServiceType, h.ID)
+	}
+	return fmt.Errorf("service '%s' version '%s' is not installed on host '%s'", svc.ServiceType, svc.Version, h.ID)
 }
 
 func (s *Service) ReconcileInstanceSpec(ctx context.Context, spec *InstanceSpec) (*InstanceSpec, error) {
