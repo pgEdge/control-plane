@@ -20,6 +20,8 @@ const (
 	// postgrestUser is the Linux user that PostgREST units run as. The
 	// pgedge-postgrest package creates it as the shared pgEdge services user.
 	postgrestUser = "pgedge"
+	// postgrestPackageName is the package that installs PostgREST.
+	postgrestPackageName = "pgedge-postgrest"
 	// postgrestConfigBaseDir holds one config directory per service instance.
 	postgrestConfigBaseDir = "/etc/postgrest"
 	// postgrestListenHost makes PostgREST listen on all IPv4 and IPv6
@@ -87,7 +89,7 @@ func (o *Orchestrator) generatePostgRESTInstanceResources(spec *database.Service
 		return nil, err
 	}
 
-	uid, gid, err := o.lookupServiceUser(postgrestUser, "pgedge-postgrest")
+	uid, gid, err := o.lookupServiceUser(postgrestUser, postgrestPackageName)
 	if err != nil {
 		return nil, err
 	}

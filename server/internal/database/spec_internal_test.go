@@ -165,6 +165,18 @@ func TestValidateServiceHosts(t *testing.T) {
 			SupportedServices:      map[string][]string{"postgrest": {"14.5"}},
 			DefaultServiceVersions: map[string]string{"postgrest": "14.5"},
 		},
+		"host-systemd-2": {
+			ID:                     "host-systemd-2",
+			Orchestrator:           config.OrchestratorSystemD,
+			SupportedServices:      map[string][]string{"postgrest": {"14.10"}},
+			DefaultServiceVersions: map[string]string{"postgrest": "14.10"},
+		},
+		"host-systemd-3": {
+			ID:                     "host-systemd-3",
+			Orchestrator:           config.OrchestratorSystemD,
+			SupportedServices:      map[string][]string{},
+			DefaultServiceVersions: map[string]string{},
+		},
 	}
 	postgrest := func(version string, hostIDs ...string) *ServiceSpec {
 		return &ServiceSpec{
@@ -212,14 +224,31 @@ func TestValidateServiceHosts(t *testing.T) {
 			}(),
 		},
 		{
-			name: "image override doesn't bypass validation on systemd hosts",
+			// The ValidateSpec workflow checks the installed version on the
+			// host itself, since the host record can be out of date.
+			name: "systemd hosts check the installed version on the host",
 			service: func() *ServiceSpec {
 				svc := postgrest("99.0", "host-systemd")
 				svc.Port = utils.PointerTo(0)
-				svc.OrchestratorOpts = &OrchestratorOpts{Swarm: &SwarmOpts{Image: "registry.example.com/postgrest:dev"}}
 				return svc
 			}(),
-			expectedErr: `service "api": host host-systemd does not support postgrest version 99.0`,
+		},
+		{
+			name: "systemd host without the service checks it on the host",
+			service: func() *ServiceSpec {
+				svc := postgrest("latest", "host-systemd", "host-systemd-3")
+				svc.Port = utils.PointerTo(0)
+				return svc
+			}(),
+		},
+		{
+			name: "latest with different defaults on systemd hosts",
+			service: func() *ServiceSpec {
+				svc := postgrest("latest", "host-systemd", "host-systemd-2")
+				svc.Port = utils.PointerTo(0)
+				return svc
+			}(),
+			expectedErr: `service "api": unable to resolve version latest: hosts have different default versions of service type "postgrest": 'host-systemd' has 14.5 and 'host-systemd-2' has 14.10`,
 		},
 		{
 			name:    "host without supported services is not validated",

@@ -3,6 +3,8 @@ package workflows
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/cschleiden/go-workflows/workflow"
 
@@ -29,6 +31,9 @@ func (o *ValidateSpecOutput) merge(results []*database.ValidationResult) {
 		o.Valid = false
 		for _, err := range r.Errors {
 			msg := fmt.Sprintf("validation error for node %s, host %s: %s", r.NodeName, r.HostID, err)
+			if r.NodeName == "" {
+				msg = fmt.Sprintf("validation error for host %s: %s", r.HostID, err)
+			}
 			o.Errors = append(o.Errors, msg)
 		}
 	}
@@ -47,14 +52,17 @@ func (w *Workflows) ValidateSpec(ctx workflow.Context, input *ValidateSpecInput)
 	}
 
 	var futures []workflow.Future[*activities.ValidateInstanceSpecsOutput]
-	for hostID, grp := range instancesByHost {
-		if len(grp.Current) == 0 {
+	// Sorted so that errors are reported in a consistent order.
+	for _, hostID := range slices.Sorted(maps.Keys(instancesByHost)) {
+		grp := instancesByHost[hostID]
+		if len(grp.Current) == 0 && len(grp.Services) == 0 {
 			continue
 		}
 		input := &activities.ValidateInstanceSpecsInput{
 			DatabaseID:    databaseID,
 			Specs:         grp.Current,
 			PreviousSpecs: grp.Previous,
+			Services:      grp.Services,
 		}
 
 		future := w.Activities.ExecuteValidateInstanceSpecs(ctx, hostID, input)
@@ -85,6 +93,7 @@ func (w *Workflows) ValidateSpec(ctx workflow.Context, input *ValidateSpecInput)
 type hostGroup struct {
 	Current  []*database.InstanceSpec
 	Previous []*database.InstanceSpec
+	Services []*database.ServiceSpec
 }
 
 func (w *Workflows) getInstancesByHost(
@@ -115,6 +124,15 @@ func (w *Workflows) getInstancesByHost(
 		res[hostID] = hostGroup{
 			Current:  curr,
 			Previous: prevByHost[hostID],
+		}
+	}
+	// Services can run on hosts that don't run any database instances, so
+	// those hosts need to validate their services too.
+	for _, svc := range spec.Services {
+		for _, hostID := range svc.HostIDs {
+			grp := res[hostID]
+			grp.Services = append(grp.Services, svc)
+			res[hostID] = grp
 		}
 	}
 

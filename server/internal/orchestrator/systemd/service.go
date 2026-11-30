@@ -243,14 +243,45 @@ func (o *Orchestrator) installedServiceVersion(svc *database.ServiceSpec) (strin
 	ctx, cancel := context.WithTimeout(context.Background(), serviceHealthCheckTimeout)
 	defer cancel()
 
-	// A failure to detect another service type doesn't affect this one.
 	installed, err := o.versionsProbe.InstalledServices(ctx)
+	return checkInstalledServiceVersion(svc, installed, err)
+}
+
+// ValidateServiceSpecs checks the given services against the services that are
+// installed on this host right now. It returns one error message per service
+// that can't run on this host.
+func (o *Orchestrator) ValidateServiceSpecs(ctx context.Context, services []*database.ServiceSpec) []string {
+	ctx, cancel := context.WithTimeout(ctx, serviceHealthCheckTimeout)
+	defer cancel()
+
+	installed, probeErr := o.versionsProbe.InstalledServices(ctx)
+	var errs []string
+	for _, svc := range services {
+		if _, err := checkInstalledServiceVersion(svc, installed, probeErr); err != nil {
+			errs = append(errs, fmt.Sprintf("service %q: %v", svc.ServiceID, err))
+		}
+	}
+	return errs
+}
+
+// servicePackageNames maps each service type to the package that installs it.
+var servicePackageNames = map[string]string{
+	"postgrest": postgrestPackageName,
+	"mcp":       mcpPackageName,
+	"rag":       ragPackageName,
+}
+
+func checkInstalledServiceVersion(svc *database.ServiceSpec, installed map[string]string, probeErr error) (string, error) {
+	// A failure to detect another service type doesn't affect this one.
 	version, ok := installed[svc.ServiceType]
 	switch {
-	case !ok && err != nil:
-		return "", fmt.Errorf("failed to get installed service versions: %w", err)
+	case !ok && probeErr != nil:
+		return "", fmt.Errorf("failed to get installed service versions: %w", probeErr)
 	case !ok:
-		return "", fmt.Errorf("service type %q is not installed on this host", svc.ServiceType)
+		if pkg := servicePackageNames[svc.ServiceType]; pkg != "" {
+			return "", fmt.Errorf("%s is not installed on this host. install the %s package", svc.ServiceType, pkg)
+		}
+		return "", fmt.Errorf("%s is not installed on this host", svc.ServiceType)
 	}
 	if svc.Version != host.ServiceVersionLatest && svc.Version != version {
 		return "", fmt.Errorf("%s version %s is installed on this host, but version %s was requested", svc.ServiceType, version, svc.Version)

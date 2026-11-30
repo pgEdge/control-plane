@@ -1131,6 +1131,12 @@ func (o *Orchestrator) ExecuteInstanceCommand(ctx context.Context, w io.Writer, 
 	return PostgresContainerExec(ctx, w, o.docker, instanceID, args)
 }
 
+// ValidateServiceSpecs is a no-op, since the API server validates swarm
+// services against the version manifest, which every host shares.
+func (o *Orchestrator) ValidateServiceSpecs(context.Context, []*database.ServiceSpec) []string {
+	return nil
+}
+
 func (o *Orchestrator) ValidateInstanceSpecs(ctx context.Context, changes []*database.InstanceSpecChange) ([]*database.ValidationResult, error) {
 	results := make([]*database.ValidationResult, 0, len(changes)*3)
 

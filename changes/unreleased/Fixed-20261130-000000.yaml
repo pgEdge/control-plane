@@ -1,0 +1,3 @@
+kind: Fixed
+body: On hosts that use the systemd orchestrator, creating or updating a database now checks each host's installed service packages at request time and reports every service that can't run, with the package to install. Previously, only the first problem was reported, as `does not support <service> version <version>`, and a package installed or removed in the last 15 seconds could give the wrong result or leave the database in a failed state.
+time: 2026-11-30T00:00:00.000000+00:00

@@ -15,6 +15,7 @@ type ValidateInstanceSpecsInput struct {
 	DatabaseID    string                   `json:"database_id"`
 	Specs         []*database.InstanceSpec `json:"spec"`
 	PreviousSpecs []*database.InstanceSpec `json:"previous_spec"`
+	Services      []*database.ServiceSpec  `json:"services,omitempty"`
 }
 
 type ValidateInstanceSpecsOutput struct {
@@ -74,6 +75,14 @@ func (a *Activities) ValidateInstanceSpecs(ctx context.Context, input *ValidateI
 	results, err := a.Orchestrator.ValidateInstanceSpecs(ctx, changes)
 	if err != nil {
 		return nil, fmt.Errorf("instance spec validation failed: %w", err)
+	}
+	if len(input.Services) > 0 {
+		if errs := a.Orchestrator.ValidateServiceSpecs(ctx, input.Services); len(errs) > 0 {
+			results = append(results, &database.ValidationResult{
+				HostID: a.Config.HostID,
+				Errors: errs,
+			})
+		}
 	}
 
 	logger.Info("instance spec validation completed")
