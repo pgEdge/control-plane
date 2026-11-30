@@ -83,8 +83,9 @@ type TestConfig struct {
 	Hosts map[string]TestConfigHost `yaml:"hosts"`
 	S3    TestConfigS3              `yaml:"s3"`
 	// ServicePackagesNotInstalled is true when the fixture's hosts don't have
-	// the PostgREST and MCP server packages installed, such as systemd hosts
-	// that only have the community Postgres packages.
+	// the PostgREST, MCP server, and RAG server packages installed, such as
+	// systemd hosts that only have the community Postgres packages. Fixtures
+	// that set it to false must install all three packages.
 	ServicePackagesNotInstalled bool `yaml:"service_packages_not_installed"`
 }
 
