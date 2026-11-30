@@ -235,10 +235,24 @@ lint:
 .PHONY: licenses
 licenses:
 	GOOS=linux $(go-licenses) check ./...
-	GOOS=linux $(go-licenses) report ./... \
-	--ignore github.com/pgEdge/control-plane \
-	--ignore github.com/eclipse/paho.golang \
-	--template=NOTICE.txt.tmpl > NOTICE.txt
+	# go-licenses looks up the source repository of modules with vanity import
+	# paths (e.g. go.etcd.io) over the network, and writes "Unknown" for the
+	# license URL when a lookup fails. Retry so that a transient network error
+	# doesn't change NOTICE.txt.
+	@for attempt in 1 2 3; do \
+		GOOS=linux $(go-licenses) report ./... \
+			--ignore github.com/pgEdge/control-plane \
+			--ignore github.com/eclipse/paho.golang \
+			--template=NOTICE.txt.tmpl > NOTICE.txt || exit 1; \
+		grep -q '(Unknown)' NOTICE.txt || break; \
+		echo "NOTICE.txt has unresolved license URLs (attempt $$attempt of 3)"; \
+		[ $$attempt -lt 3 ] && sleep 10; \
+	done; \
+	if grep -q '(Unknown)' NOTICE.txt; then \
+		echo "failed to resolve the license URLs of:"; \
+		grep -B3 '(Unknown)' NOTICE.txt | grep '^\* Name:' | sort -u; \
+		exit 1; \
+	fi
 	# go-licenses duplicates the package subpath before "LICENSE" for
 	# opentelemetry-go's per-submodule tags (e.g. .../blob/metric/v1.44.0/metric/LICENSE),
 	# but the LICENSE file only exists once at the repo root, so those links 404.
@@ -252,7 +266,7 @@ licenses:
 licenses-ci: licenses
 	@sort NOTICE.txt > ./licenses-ci-local.txt
 	@git show HEAD:NOTICE.txt | sort > ./licenses-ci-upstream.txt
-	@if ! diff ./licenses-ci-local.txt ./licenses-ci-upstream.txt > /dev/null; then \
+	@if ! diff ./licenses-ci-upstream.txt ./licenses-ci-local.txt; then \
 		echo "Please commit the updated NOTICE.txt file via 'make licenses'."; \
 		rm ./licenses-ci-local.txt ./licenses-ci-upstream.txt; \
 		exit 1; \
