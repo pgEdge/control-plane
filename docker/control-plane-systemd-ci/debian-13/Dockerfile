@@ -21,21 +21,41 @@ RUN apt-get update && \
 # pgEdge prerequisites from the release repo, so CI tests certified builds.
 # The RAG server package enables its own unit, which would listen on port
 # 8080 at boot. The Control Plane runs its own RAG units, so disable it.
-RUN curl -fsSL --retry 5 https://apt.pgedge.com/repodeb/pgedge-release_latest_all.deb \
-      -o /tmp/pgedge-release.deb && \
-    dpkg -i /tmp/pgedge-release.deb && \
-    rm /tmp/pgedge-release.deb && \
-    apt-get update -o Acquire::Retries=5 && \
-    apt-get install -y -o Acquire::Retries=5 \
-      pgedge-postgresql-18 \
-      pgedge-postgresql-18-spock50 \
-      pgedge-pgbackrest \
-      pgedge-patroni \
-      pgedge-postgrest \
-      pgedge-postgres-mcp \
-      pgedge-rag-server2 && \
-    rm -f /etc/systemd/system/multi-user.target.wants/pgedge-rag-server2.service && \
-    rm -rf /var/lib/apt/lists/*
+RUN --mount=type=secret,id=repo_client_crt \
+    --mount=type=secret,id=repo_client_key \
+    <<EOF
+#!/usr/bin/env bash
+
+set -o errexit
+set -o pipefail
+set -o nounset
+
+curl -fsSL --retry 5 https://downloads.pgedge.com/repodeb/pgedge-release_latest_all.deb \
+    -o /tmp/pgedge-release.deb
+dpkg -i /tmp/pgedge-release.deb
+rm /tmp/pgedge-release.deb
+
+# The pgEdge repositories authenticate clients with mutual TLS. BuildKit mounts
+# the secrets for this RUN alone and never writes them to a layer; the copies
+# pgedge-subscription-manager installs are removed, so the image carries no
+# credentials.
+trap 'rm -f /etc/pgedge/client.crt /etc/pgedge/client.key' EXIT
+
+pgedge-subscription-manager install /run/secrets/repo_client_crt /run/secrets/repo_client_key --force
+
+apt-get update -o Acquire::Retries=5
+apt-get install -y -o Acquire::Retries=5 \
+    pgedge-postgresql-18 \
+    pgedge-postgresql-18-spock50 \
+    pgedge-pgbackrest \
+    pgedge-patroni \
+    pgedge-postgrest \
+    pgedge-postgres-mcp \
+    pgedge-rag-server2
+rm -f /etc/systemd/system/multi-user.target.wants/pgedge-rag-server2.service
+rm -rf /var/lib/apt/lists/*
+
+EOF
 
 # Locally built CP package copying and installing
 COPY pgedge-control-plane.deb /tmp/pgedge-control-plane.deb

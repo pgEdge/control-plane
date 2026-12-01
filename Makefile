@@ -138,9 +138,9 @@ e2e-help:
 	@echo ""
 	@echo "  E2E variables:"
 	@echo "    E2E_FIXTURE      Fixture name (lima, ec2, ec2-systemd, lima-systemd,"
-	@echo "                     docker-systemd-rocky9, docker-systemd-debian13,"
-	@echo "                     docker-systemd-rocky9-community,"
-	@echo "                     docker-systemd-debian13-community)"
+	@echo "                     docker-systemd-rocky-9, docker-systemd-debian-13,"
+	@echo "                     docker-systemd-rocky-9-community,"
+	@echo "                     docker-systemd-debian-13-community)"
 	@echo "    E2E_RUN          Test name regex filter"
 	@echo "    E2E_PARALLEL     Parallelism (default: 4)"
 	@echo "    E2E_DEBUG=1      Print debug output for failing tests"
@@ -663,3 +663,24 @@ ci-systemd-down:
 docs:
 	docker build -t control-plane-docs ./docs
 	docker run --rm -it -p 8000:8000 -v ${PWD}:/docs control-plane-docs
+
+###################################
+#         pgEdge repo key         #
+###################################
+
+repo_key_dir=$(HOME)/.pgedge
+repo_key=$(repo_key_dir)/client.key
+repo_csr=$(repo_key_dir)/client.csr
+repo_crt=$(repo_key_dir)/client.crt
+
+$(repo_key_dir):
+	mkdir $(repo_key_dir)
+
+$(repo_key): $(repo_key_dir)
+	openssl genrsa -out $(repo_key) 2048
+
+$(repo_csr): $(repo_key)
+	openssl req -new -key $(repo_key) -out $(repo_csr) -subj "/CN=$(shell hostname)"
+
+.PHONY: pgedge-repo-csr
+pgedge-repo-csr: $(repo_csr)

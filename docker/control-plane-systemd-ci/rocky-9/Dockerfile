@@ -17,19 +17,39 @@ RUN dnf install -y systemd systemd-sysv sudo && \
     dnf clean all
 
 # pgEdge prerequisites from the release repo, so CI tests certified builds.
-RUN dnf install -y --setopt=retries=10 epel-release && \
-    dnf config-manager --set-enabled crb && \
-    dnf install -y --nogpgcheck https://dnf.pgedge.com/reporpm/pgedge-release-latest.noarch.rpm && \
-    dnf install -y --setopt=retries=10 \
-      pgedge-postgresql18 \
-      pgedge-spock50_18 \
-      pgedge-postgresql18-contrib \
-      pgedge-pgbackrest \
-      pgedge-patroni \
-      pgedge-postgrest \
-      pgedge-postgres-mcp \
-      pgedge-rag-server2 && \
-    dnf clean all
+RUN --mount=type=secret,id=repo_client_crt \
+    --mount=type=secret,id=repo_client_key \
+    <<EOF
+#!/usr/bin/env bash
+
+set -o errexit
+set -o pipefail
+set -o nounset
+
+dnf install -y --setopt=retries=10 epel-release
+dnf config-manager --set-enabled crb
+dnf install -y https://downloads.pgedge.com/reporpm/pgedge-release-latest.noarch.rpm
+
+# The pgEdge repositories authenticate clients with mutual TLS. BuildKit mounts
+# the secrets for this RUN alone and never writes them to a layer; the copies
+# pgedge-subscription-manager installs are removed, so the image carries no
+# credentials.
+trap 'rm -f /etc/pki/pgedge/client.crt /etc/pki/pgedge/client.key' EXIT
+
+pgedge-subscription-manager install /run/secrets/repo_client_crt /run/secrets/repo_client_key --force
+
+dnf install -y --setopt=retries=10 \
+    pgedge-postgresql18 \
+    pgedge-spock50_18 \
+    pgedge-postgresql18-contrib \
+    pgedge-pgbackrest \
+    pgedge-patroni \
+    pgedge-postgrest \
+    pgedge-postgres-mcp \
+    pgedge-rag-server2
+dnf clean all
+
+EOF
 
 # Locally built CP package, copying and installing
 COPY pgedge-control-plane.rpm /tmp/pgedge-control-plane.rpm

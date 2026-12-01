@@ -8,9 +8,21 @@
   when: ansible_os_family == 'RedHat'
   changed_when: true
 
+# Imported explicitly rather than left to dnf's auto-import from the repo's
+# gpgkey=. The RPM and DEB repositories are signed with different keys, so this
+# is keys/dnf specifically.
+- name: Install the pgEdge package signing key (RPM)
+  ansible.builtin.rpm_key:
+    key: https://downloads.pgedge.com/keys/dnf/pgedge-rsa.pub
+    state: present
+  when: ansible_os_family == 'RedHat'
+
+# downloads.pgedge.com, not dnf.pgedge.com: the gated repository cannot serve
+# the package that configures access to it. The repo package itself is
+# unsigned, hence disable_gpg_check here.
 - name: Install pgEdge release RPM
   dnf:
-    name: https://dnf.pgedge.com/reporpm/pgedge-release-latest.noarch.rpm
+    name: https://downloads.pgedge.com/reporpm/pgedge-release-latest.noarch.rpm
     state: present
     disable_gpg_check: true
   when: ansible_os_family == 'RedHat'
@@ -21,18 +33,6 @@
     regexp: 'release'
     replace: 'staging'
   when: ansible_os_family == 'RedHat' and cp_source == 'staging'
-
-- name: Install pgEdge packages (RPM)
-  dnf:
-    name: "{{ _rpm_packages }}"
-    state: present
-  when: ansible_os_family == 'RedHat'
-
-- name: Install awscli (RPM)
-  dnf:
-    name: awscli
-    state: present
-  when: ansible_os_family == 'RedHat'
 
 # ── DEB (Debian) ──────────────────────────────────────────────────────────────
 
@@ -46,9 +46,11 @@
     update_cache: true
   when: ansible_os_family == 'Debian'
 
+# downloads.pgedge.com, not apt.pgedge.com: the gated repository cannot serve
+# the package that configures access to it.
 - name: Download pgEdge release package (Debian)
   ansible.builtin.get_url:
-    url: https://apt.pgedge.com/repodeb/pgedge-release_latest_all.deb
+    url: https://downloads.pgedge.com/repodeb/pgedge-release_latest_all.deb
     dest: /tmp/pgedge-release.deb
     mode: '0644'
   when: ansible_os_family == 'Debian'
@@ -65,6 +67,68 @@
     regexp: 'release'
     replace: 'staging'
   when: ansible_os_family == 'Debian' and cp_source == 'staging'
+
+# ── Repository client certificate ────────────────────────────────────────────
+
+- name: Install the pgEdge client certificate and enable the repositories
+  when: pgedge_client_cert | default('') | length > 0
+        and pgedge_client_key | default('') | length > 0
+  block:
+  - name: Create the pgEdge configuration directory
+    ansible.builtin.file:
+      path: "{{ _pgedge_client_cert_dir }}"
+      state: directory
+      owner: root
+      group: root
+      mode: '0755'
+  - name: Write the client certificate
+    ansible.builtin.copy:
+      content: "{{ pgedge_client_cert | trim }}\n"
+      dest: "{{ _pgedge_client_cert_dir }}/client.crt"
+      owner: root
+      group: root
+      mode: '0644'
+    no_log: true
+  # Ownership and mode are left to pgedge-subscription-manager: apt reads the
+  # key as _apt, dnf as root.
+  - name: Write the client key
+    ansible.builtin.copy:
+      content: "{{ pgedge_client_key | trim }}\n"
+      dest: "{{ _pgedge_client_cert_dir }}/client.key"
+      owner: root
+      group: root
+      mode: '0600'
+    no_log: true
+  - name: Validate the certificate and enable the pgEdge repositories
+    ansible.builtin.command: >-
+      pgedge-subscription-manager install
+      {{ _pgedge_client_cert_dir }}/client.crt {{ _pgedge_client_cert_dir }}/client.key --force
+    changed_when: true
+
+- name: Warn when no pgEdge client certificate was supplied
+  ansible.builtin.debug:
+    msg: >-
+      No pgEdge client certificate supplied for this run. Any existing
+      repository configuration is left as it is, and installing pgEdge packages
+      may fail. Put the certificate and key at ~/.pgedge/client.crt and
+      ~/.pgedge/client.key, or point PGEDGE_CLIENT_CERT_FILE and
+      PGEDGE_CLIENT_KEY_FILE at them.
+  when: not (pgedge_client_cert | default('') | length > 0
+             and pgedge_client_key | default('') | length > 0)
+
+# ── pgEdge packages ───────────────────────────────────────────────────────────
+
+- name: Install pgEdge packages (RPM)
+  dnf:
+    name: "{{ _rpm_packages }}"
+    state: present
+  when: ansible_os_family == 'RedHat'
+
+- name: Install awscli (RPM)
+  dnf:
+    name: awscli
+    state: present
+  when: ansible_os_family == 'RedHat'
 
 - name: Install pgEdge packages (DEB)
   apt:

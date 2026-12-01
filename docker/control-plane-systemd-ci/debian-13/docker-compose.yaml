@@ -2,13 +2,18 @@
 # cluster is not initialized as its done during test exeuction.
 #
 #   make ci-systemd-up SYSTEMD_OS=debian-13
-#   make test-e2e E2E_FIXTURE=docker-systemd-debian13
+#   make test-e2e E2E_FIXTURE=docker-systemd-debian-13
 #   make ci-systemd-down SYSTEMD_OS=debian-13
 name: cp-systemd-debian-13
 
 x-host: &host
   build:
     context: .
+    additional_contexts:
+      pgedge-keys: ~/.pgedge
+    secrets:
+      - repo_client_crt
+      - repo_client_key
   image: cp-systemd-debian-13
   privileged: true
   cgroup: host
@@ -28,54 +33,27 @@ x-host: &host
 services:
   host-1:
     <<: *host
-    container_name: cp-debian13-host-1
+    container_name: cp-debian-13-host-1
     hostname: host-1
     ports:
       - "127.0.0.1:3010:3000"
-    networks:
-      cp:
-        ipv4_address: 172.31.0.11
-    configs:
-      - source: host-1
-        target: /etc/pgedge-control-plane/config.json
 
   host-2:
     <<: *host
-    container_name: cp-debian13-host-2
+    container_name: cp-debian-13-host-2
     hostname: host-2
     ports:
       - "127.0.0.1:3011:3000"
-    networks:
-      cp:
-        ipv4_address: 172.31.0.12
-    configs:
-      - source: host-2
-        target: /etc/pgedge-control-plane/config.json
 
   host-3:
     <<: *host
-    container_name: cp-debian13-host-3
+    container_name: cp-debian-13-host-3
     hostname: host-3
     ports:
       - "127.0.0.1:3012:3000"
-    networks:
-      cp:
-        ipv4_address: 172.31.0.13
-    configs:
-      - source: host-3
-        target: /etc/pgedge-control-plane/config.json
 
-# mapping for each host configuration files
-configs:
-  host-1:
-    file: ./host-1.config.json
-  host-2:
-    file: ./host-2.config.json
-  host-3:
-    file: ./host-3.config.json
-
-networks:
-  cp:
-    ipam:
-      config:
-        - subnet: 172.31.0.0/24
+secrets:
+  repo_client_crt:
+    file: ~/.pgedge/client.crt
+  repo_client_key:
+    file: ~/.pgedge/client.key

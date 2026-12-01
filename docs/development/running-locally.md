@@ -8,6 +8,32 @@
   - [Official installation guide](https://rest.sh/#/guide)
   - See the [Restish](#restish) section below for usage and configuration
 
+### pgEdge repository certificate
+
+You need a pgEdge Enterprise Postgres Repository certificate to install pgEdge
+packages. To acquire one:
+
+1. Install OpenSSL, for example with Homebrew:
+
+    ```sh
+    brew install openssl
+    ```
+
+2. Generate a private key and certificate signing request:
+
+    ```sh
+    make pgedge-repo-csr
+    ```
+
+    This writes your private key to `~/.pgedge/client.key` and your certificate
+    request to `~/.pgedge/client.csr`.
+
+3. Follow the [Obtaining and Installing a Repository
+   Certificate](https://docs.pgedge.com/enterprise/#obtaining-and-installing-a-repository-certificate)
+   instructions to email your `~/.pgedge/client.csr` file to
+   [support@pgedge.com](mailto:support@pgedge.com).
+4. Once you receive your certificate, place it in `~/.pgedge/client.crt`.
+
 ## Developing the Swarm orchestrator
 
 The `docker/control-plane-dev` directory contains configuration for a six-host
