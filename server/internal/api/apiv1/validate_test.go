@@ -8,6 +8,7 @@ import (
 	"github.com/pgEdge/control-plane/server/internal/config"
 	"github.com/pgEdge/control-plane/server/internal/database"
 	"github.com/pgEdge/control-plane/server/internal/ds"
+	"github.com/pgEdge/control-plane/server/internal/host"
 	"github.com/pgEdge/control-plane/server/internal/utils"
 	"github.com/stretchr/testify/assert"
 )
@@ -2805,4 +2806,48 @@ func TestValidateDatabaseUpdate_NullServiceEntry(t *testing.T) {
 		err = validateDatabaseUpdate(old, newSpec)
 	})
 	assert.ErrorContains(t, err, "services[0]: service must not be null")
+}
+
+func TestValidateHostsResponding(t *testing.T) {
+	withState := func(id string, state host.HostState) *host.Host {
+		return &host.Host{ID: id, Status: &host.HostStatus{State: state}}
+	}
+	for _, tc := range []struct {
+		name        string
+		hosts       []*host.Host
+		expectedErr string
+	}{
+		{
+			name:  "all healthy",
+			hosts: []*host.Host{withState("host-1", host.HostStateHealthy), withState("host-2", host.HostStateHealthy)},
+		},
+		{
+			// A degraded host's Control Plane is still running, so it can
+			// validate the spec.
+			name:  "degraded",
+			hosts: []*host.Host{withState("host-1", host.HostStateDegraded)},
+		},
+		{
+			name:  "no status",
+			hosts: []*host.Host{{ID: "host-1"}},
+		},
+		{
+			name: "unreachable",
+			hosts: []*host.Host{
+				withState("host-3", host.HostStateUnreachable),
+				withState("host-1", host.HostStateHealthy),
+				withState("host-2", host.HostStateUnreachable),
+			},
+			expectedErr: "unable to validate the database spec on unreachable hosts: host-2, host-3. check that the Control Plane server is running on each of them",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := validateHostsResponding(tc.hosts)
+			if tc.expectedErr != "" {
+				assert.EqualError(t, err, tc.expectedErr)
+			} else {
+				assert.NoError(t, err)
+			}
+		})
+	}
 }
