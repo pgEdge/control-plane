@@ -171,15 +171,22 @@ jobs:
     steps:
       - common_setup
       - run:
+          name: Write pgEdge repository client credentials
+          command: |
+            mkdir -p ~/.pgedge
+            chmod 700 ~/.pgedge
+            (
+              umask 077
+              printf '%s' "${PGEDGE_CLIENT_KEY:?PGEDGE_CLIENT_KEY must be set}" | base64 -d > ~/.pgedge/client.key
+              printf '%s' "${PGEDGE_CLIENT_CRT:?PGEDGE_CLIENT_CRT must be set}" | base64 -d > ~/.pgedge/client.crt
+            )
+      - run:
           name: Start << parameters.systemd_os >> systemd cluster
           command: make ci-systemd-up SYSTEMD_OS=<< parameters.systemd_os >>
       - run:
           name: Run << parameters.systemd_os >> systemd E2E tests
           command: |
-            # The fixture names drop the hyphen before the OS version, e.g.
-            # rocky-9-community -> docker-systemd-rocky9-community.
-            fixture="docker-systemd-$(echo '<< parameters.systemd_os >>' | sed -E 's/^([a-z]+)-([0-9]+)/\1\2/')"
-            make test-e2e E2E_FIXTURE="${fixture}" E2E_DEBUG=1 TEST_RERUN_FAILS=2
+            make test-e2e E2E_FIXTURE='docker-systemd-<< parameters.systemd_os >>' E2E_DEBUG=1 TEST_RERUN_FAILS=2
       - run:
           name: Archive debug output
           command: |

@@ -5,6 +5,9 @@ _arch_transform:
   aarch64: arm64
   arm64: arm64
 
+# Where the repository client certificate and key are written
+_pgedge_client_cert_dir: "{{ '/etc/pki/pgedge' if ansible_os_family == 'RedHat' else '/etc/pgedge' }}"
+
 # RPM package names
 _rpm_packages:
   - "pgedge-postgresql{{ pg_version }}"
