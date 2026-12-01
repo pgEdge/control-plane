@@ -41,7 +41,7 @@
       {
         "postgres_version": "16.16",
         "spock_version": "5",
-        "image": "pgedge-postgres:16.16-spock5.0.14-standard-2",
+        "image": "pgedge-postgres:16.16-spock5.0.15-standard-1",
         "stability": "stable"
       },
       {
@@ -83,7 +83,7 @@
       {
         "postgres_version": "17.12",
         "spock_version": "5",
-        "image": "pgedge-postgres:17.12-spock5.0.14-standard-2",
+        "image": "pgedge-postgres:17.12-spock5.0.15-standard-1",
         "stability": "stable"
       },
       {
@@ -125,7 +125,7 @@
       {
         "postgres_version": "18.7",
         "spock_version": "5",
-        "image": "pgedge-postgres:18.7-spock5.0.14-standard-2",
+        "image": "pgedge-postgres:18.7-spock5.0.15-standard-1",
         "stability": "stable",
         "default": true
       },

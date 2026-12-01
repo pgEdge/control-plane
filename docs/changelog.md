@@ -10,7 +10,7 @@
 - Added support for PostgREST services on hosts that use the systemd orchestrator. Install the PostgREST package on each host that runs a PostgREST service.
 - Added support for single-node databases without Spock to the systemd orchestrator. Postgres installations without Spock are now reported as supported versions, and databases created with those versions do not use Spock.
 - Added support for MCP services on hosts that use the systemd orchestrator. Install the pgedge-postgres-mcp package on each host that runs an MCP service. A knowledgebase file must be readable by the pgedge user.
-- Added support for Spock 5.0.14 on Postgres 16.16, 17.12, and 18.7. Postgres 18.7 with Spock 5.0.14 is now the default.
+- Added support for Spock 5.0.15 on Postgres 16.16, 17.12, and 18.7. Postgres 18.7 with Spock 5.0.15 is now the default.
 - Added support for RAG services on hosts that use the systemd orchestrator. Install the pgedge-rag-server2 package on each host that runs a RAG service. The new systemd.rag_path setting selects the RAG server binary.
 - Added validation of `shared_preload_libraries` for hosts that use the systemd orchestrator. Each library must be installed in the library directory of the database's Postgres version on every host that runs it. Libraries are only validated on hosts that have reported their installed libraries, and path-style entries are not validated.
 
@@ -20,7 +20,7 @@
 - Renamed the `cluster_already_initialized` error returned by the init and join cluster endpoints to `host_already_in_cluster` with a clearer message.
 - Database updates that remove the host running a node's current primary instance, while keeping the node, are now rejected with an error that asks you to perform a switchover first. Previously, the node could not accept writes until Patroni promoted a new primary. Hosts listed in `remove_host` are not affected.
 - The Spock 6 preview now uses Spock 6.0.0-beta2 images on Postgres 16.16, 17.12, and 18.7. Databases created on 6.0.0-beta1 images can still be updated, and moving one to beta2 now updates its Spock catalog automatically.
-- PostgREST 14.18 and RAG 2.0.1 are now available and are the default versions for new PostgREST and RAG services. Existing services keep their current version. The Spock 5.0.14 images for Postgres 16.16, 17.12, and 18.7 now use a newer build.
+- PostgREST 14.18 and RAG 2.0.1 are now available and are the default versions for new PostgREST and RAG services. Existing services keep their current version.
 
 ### Fixed
 
