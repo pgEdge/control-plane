@@ -360,11 +360,14 @@ func validateDatabaseUpdate(old *database.Spec, new *api.DatabaseSpec) error {
 
 // validateHostsResponding rejects a spec that uses an unreachable host. The
 // ValidateSpec workflow runs on every host that the spec uses, so it would
-// otherwise wait until it times out for a host that isn't running.
+// otherwise wait until it times out for a host that isn't running. A host
+// that has never reported its status is also marked unreachable, e.g. when
+// its first status update failed, so we only reject hosts that have reported
+// their status before and then stopped.
 func validateHostsResponding(hosts []*host.Host) error {
 	var unreachable []string
 	for _, h := range hosts {
-		if h.Status != nil && h.Status.State == host.HostStateUnreachable {
+		if h.Status != nil && h.Status.State == host.HostStateUnreachable && !h.Status.UpdatedAt.IsZero() {
 			unreachable = append(unreachable, h.ID)
 		}
 	}

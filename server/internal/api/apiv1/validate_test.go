@@ -3,6 +3,7 @@ package apiv1
 import (
 	"errors"
 	"testing"
+	"time"
 
 	api "github.com/pgEdge/control-plane/api/apiv1/gen/control_plane"
 	"github.com/pgEdge/control-plane/server/internal/config"
@@ -2810,7 +2811,7 @@ func TestValidateDatabaseUpdate_NullServiceEntry(t *testing.T) {
 
 func TestValidateHostsResponding(t *testing.T) {
 	withState := func(id string, state host.HostState) *host.Host {
-		return &host.Host{ID: id, Status: &host.HostStatus{State: state}}
+		return &host.Host{ID: id, Status: &host.HostStatus{State: state, UpdatedAt: time.Now().Add(-time.Minute)}}
 	}
 	for _, tc := range []struct {
 		name        string
@@ -2830,6 +2831,12 @@ func TestValidateHostsResponding(t *testing.T) {
 		{
 			name:  "no status",
 			hosts: []*host.Host{{ID: "host-1"}},
+		},
+		{
+			// A host that has never reported its status is marked
+			// unreachable, but its Control Plane may still be running.
+			name:  "never reported a status",
+			hosts: []*host.Host{{ID: "host-1", Status: &host.HostStatus{State: host.HostStateUnreachable}}},
 		},
 		{
 			name: "unreachable",
