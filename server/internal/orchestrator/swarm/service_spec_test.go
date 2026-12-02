@@ -37,7 +37,7 @@ func TestServiceContainerSpec(t *testing.T) {
 					Version:     "1.0.0",
 					Config: map[string]interface{}{
 						"llm_provider":      "anthropic",
-						"llm_model":         "claude-sonnet-4-5",
+						"llm_model":         "claude-sonnet-5-5",
 						"anthropic_api_key": "sk-ant-api03-test",
 					},
 				},

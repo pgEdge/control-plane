@@ -1396,7 +1396,7 @@ func TestParseMCPServiceConfig(t *testing.T) {
 		})
 
 		t.Run("llm_model rejected", func(t *testing.T) {
-			config := map[string]any{"llm_model": "claude-sonnet-4-5"}
+			config := map[string]any{"llm_model": "claude-sonnet-5-5"}
 			_, errs := database.ParseMCPServiceConfig(config, false)
 			require.NotEmpty(t, errs)
 			assert.Contains(t, joinedErr(errs).Error(), "llm_model must not be set unless llm_enabled is true")

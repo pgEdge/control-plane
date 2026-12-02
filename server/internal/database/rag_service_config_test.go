@@ -29,7 +29,7 @@ func minimalRAGConfig() map[string]any {
 				},
 				"rag_llm": map[string]any{
 					"provider": "anthropic",
-					"model":    "claude-sonnet-4-20250514",
+					"model":    "claude-sonnet-5-5",
 					"api_key":  "sk-ant-key",
 				},
 			},
@@ -223,7 +223,7 @@ func TestParseRAGServiceConfig_DuplicatePipelineNames(t *testing.T) {
 		},
 		"rag_llm": map[string]any{
 			"provider": "anthropic",
-			"model":    "claude-sonnet-4-20250514",
+			"model":    "claude-sonnet-5-5",
 			"api_key":  "sk-ant-key",
 		},
 	}
@@ -288,7 +288,7 @@ func TestParseRAGServiceConfig_MissingAPIKey_Anthropic(t *testing.T) {
 	config := minimalRAGConfig()
 	config["pipelines"].([]any)[0].(map[string]any)["rag_llm"] = map[string]any{
 		"provider": "anthropic",
-		"model":    "claude-sonnet-4-20250514",
+		"model":    "claude-sonnet-5-5",
 		// missing api_key
 	}
 	_, errs := database.ParseRAGServiceConfig(config, false)
@@ -403,7 +403,7 @@ func TestParseRAGServiceConfig_AnthropicRejectedForEmbedding(t *testing.T) {
 	config := minimalRAGConfig()
 	config["pipelines"].([]any)[0].(map[string]any)["embedding_llm"] = map[string]any{
 		"provider": "anthropic",
-		"model":    "claude-sonnet-4-5",
+		"model":    "claude-sonnet-5-5",
 		"api_key":  "sk-ant-key",
 	}
 	_, errs := database.ParseRAGServiceConfig(config, false)

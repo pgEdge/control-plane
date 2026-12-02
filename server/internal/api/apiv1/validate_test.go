@@ -845,7 +845,7 @@ func TestValidateDatabaseSpec(t *testing.T) {
 						Config: map[string]any{
 							"llm_enabled":       true,
 							"llm_provider":      "anthropic",
-							"llm_model":         "claude-sonnet-4-5",
+							"llm_model":         "claude-sonnet-5-5",
 							"anthropic_api_key": "sk-ant-...",
 						},
 					},
@@ -874,7 +874,7 @@ func TestValidateDatabaseSpec(t *testing.T) {
 						Config: map[string]any{
 							"llm_enabled":       true,
 							"llm_provider":      "anthropic",
-							"llm_model":         "claude-sonnet-4-5",
+							"llm_model":         "claude-sonnet-5-5",
 							"anthropic_api_key": "sk-ant-...",
 						},
 					},
@@ -886,7 +886,7 @@ func TestValidateDatabaseSpec(t *testing.T) {
 						Config: map[string]any{
 							"llm_enabled":       true,
 							"llm_provider":      "anthropic",
-							"llm_model":         "claude-sonnet-4-5",
+							"llm_model":         "claude-sonnet-5-5",
 							"anthropic_api_key": "sk-ant-...",
 						},
 					},
@@ -921,7 +921,7 @@ func TestValidateDatabaseSpec(t *testing.T) {
 						Config: map[string]any{
 							"llm_enabled":       true,
 							"llm_provider":      "anthropic",
-							"llm_model":         "claude-sonnet-4-5",
+							"llm_model":         "claude-sonnet-5-5",
 							"anthropic_api_key": "sk-ant-...",
 						},
 					},
@@ -965,7 +965,7 @@ func TestValidateDatabaseSpec(t *testing.T) {
 						Config: map[string]any{
 							"llm_enabled":       true,
 							"llm_provider":      "anthropic",
-							"llm_model":         "claude-sonnet-4-5",
+							"llm_model":         "claude-sonnet-5-5",
 							"anthropic_api_key": "sk-ant-...",
 						},
 					},
@@ -1006,7 +1006,7 @@ func TestValidateDatabaseSpec(t *testing.T) {
 						Config: map[string]any{
 							"llm_enabled":       true,
 							"llm_provider":      "anthropic",
-							"llm_model":         "claude-sonnet-4-5",
+							"llm_model":         "claude-sonnet-5-5",
 							"anthropic_api_key": "sk-ant-...",
 						},
 					},
@@ -1037,7 +1037,7 @@ func TestValidateDatabaseSpec(t *testing.T) {
 						Config: map[string]any{
 							"llm_enabled":       true,
 							"llm_provider":      "anthropic",
-							"llm_model":         "claude-sonnet-4-5",
+							"llm_model":         "claude-sonnet-5-5",
 							"anthropic_api_key": "sk-ant-...",
 						},
 					},
@@ -1077,7 +1077,7 @@ func TestValidateDatabaseSpec(t *testing.T) {
 						Config: map[string]any{
 							"llm_enabled":       true,
 							"llm_provider":      "anthropic",
-							"llm_model":         "claude-sonnet-4-5",
+							"llm_model":         "claude-sonnet-5-5",
 							"anthropic_api_key": "sk-ant-...",
 						},
 					},
@@ -1119,7 +1119,7 @@ func TestValidateDatabaseSpec(t *testing.T) {
 						Config: map[string]any{
 							"llm_enabled":       true,
 							"llm_provider":      "anthropic",
-							"llm_model":         "claude-sonnet-4-5",
+							"llm_model":         "claude-sonnet-5-5",
 							"anthropic_api_key": "sk-ant-...",
 						},
 					},
@@ -1155,7 +1155,7 @@ func TestValidateDatabaseSpec(t *testing.T) {
 						Config: map[string]any{
 							"llm_enabled":       true,
 							"llm_provider":      "anthropic",
-							"llm_model":         "claude-sonnet-4-5",
+							"llm_model":         "claude-sonnet-5-5",
 							"anthropic_api_key": "sk-ant-...",
 						},
 					},
@@ -1191,7 +1191,7 @@ func TestValidateDatabaseSpec(t *testing.T) {
 						Config: map[string]any{
 							"llm_enabled":       true,
 							"llm_provider":      "anthropic",
-							"llm_model":         "claude-sonnet-4-5",
+							"llm_model":         "claude-sonnet-5-5",
 							"anthropic_api_key": "sk-ant-...",
 						},
 					},
@@ -1552,7 +1552,7 @@ func TestValidateDatabaseSpecSystemDServices(t *testing.T) {
 		err := validateDatabaseSpec(config.OrchestratorSystemD, "test-db", spec("mcp", map[string]any{
 			"llm_enabled":       true,
 			"llm_provider":      "anthropic",
-			"llm_model":         "claude-sonnet-4-5",
+			"llm_model":         "claude-sonnet-5-5",
 			"anthropic_api_key": "sk-ant-test",
 		}), nil)
 		assert.NoError(t, err)
@@ -1566,7 +1566,7 @@ func TestValidateDatabaseSpecSystemDServices(t *testing.T) {
 						map[string]any{"table": "docs", "text_column": "content", "vector_column": "embedding"},
 					},
 					"embedding_llm": map[string]any{"provider": "openai", "model": "text-embedding-3-small", "api_key": "sk-test"},
-					"rag_llm":       map[string]any{"provider": "anthropic", "model": "claude-sonnet-4-5", "api_key": "sk-ant-test"},
+					"rag_llm":       map[string]any{"provider": "anthropic", "model": "claude-sonnet-5-5", "api_key": "sk-ant-test"},
 				},
 			},
 		}), nil)
@@ -1755,7 +1755,7 @@ func TestValidateServiceSpec(t *testing.T) {
 				Config: map[string]any{
 					"llm_enabled":       true,
 					"llm_provider":      "anthropic",
-					"llm_model":         "claude-sonnet-4-5",
+					"llm_model":         "claude-sonnet-5-5",
 					"anthropic_api_key": "sk-ant-...",
 				},
 			},
@@ -1810,7 +1810,7 @@ func TestValidateServiceSpec(t *testing.T) {
 				Config: map[string]any{
 					"llm_enabled":       true,
 					"llm_provider":      "anthropic",
-					"llm_model":         "claude-sonnet-4-5",
+					"llm_model":         "claude-sonnet-5-5",
 					"anthropic_api_key": "sk-ant-...",
 				},
 			},
@@ -1825,7 +1825,7 @@ func TestValidateServiceSpec(t *testing.T) {
 				Config: map[string]any{
 					"llm_enabled":       true,
 					"llm_provider":      "anthropic",
-					"llm_model":         "claude-sonnet-4-5",
+					"llm_model":         "claude-sonnet-5-5",
 					"anthropic_api_key": "sk-ant-...",
 				},
 				Cpus:   utils.PointerTo("2"),
@@ -1842,7 +1842,7 @@ func TestValidateServiceSpec(t *testing.T) {
 				Config: map[string]any{
 					"llm_enabled":       true,
 					"llm_provider":      "anthropic",
-					"llm_model":         "claude-sonnet-4-5",
+					"llm_model":         "claude-sonnet-5-5",
 					"anthropic_api_key": "sk-ant-...",
 				},
 			},
@@ -2007,7 +2007,7 @@ func TestValidateServiceSpec(t *testing.T) {
 				Config: map[string]any{
 					"llm_enabled":       true,
 					"llm_provider":      "anthropic",
-					"llm_model":         "claude-sonnet-4-5",
+					"llm_model":         "claude-sonnet-5-5",
 					"anthropic_api_key": "sk-ant-...",
 				},
 			},
@@ -2025,7 +2025,7 @@ func TestValidateServiceSpec(t *testing.T) {
 				Config: map[string]any{
 					"llm_enabled":       true,
 					"llm_provider":      "anthropic",
-					"llm_model":         "claude-sonnet-4-5",
+					"llm_model":         "claude-sonnet-5-5",
 					"anthropic_api_key": "sk-ant-...",
 				},
 			},
@@ -2043,7 +2043,7 @@ func TestValidateServiceSpec(t *testing.T) {
 				Config: map[string]any{
 					"llm_enabled":       true,
 					"llm_provider":      "anthropic",
-					"llm_model":         "claude-sonnet-4-5",
+					"llm_model":         "claude-sonnet-5-5",
 					"anthropic_api_key": "sk-ant-...",
 				},
 			},
@@ -2060,7 +2060,7 @@ func TestValidateServiceSpec(t *testing.T) {
 				HostIds:     []api.Identifier{"host-1"},
 				Config: map[string]any{
 					"llm_enabled": true,
-					"llm_model":   "claude-sonnet-4-5",
+					"llm_model":   "claude-sonnet-5-5",
 				},
 			},
 			expected: []string{
@@ -2110,7 +2110,7 @@ func TestValidateServiceSpec(t *testing.T) {
 				Config: map[string]any{
 					"llm_enabled":  true,
 					"llm_provider": "anthropic",
-					"llm_model":    "claude-sonnet-4-5",
+					"llm_model":    "claude-sonnet-5-5",
 				},
 			},
 			expected: []string{
@@ -2161,7 +2161,7 @@ func TestValidateServiceSpec(t *testing.T) {
 				Config: map[string]any{
 					"llm_enabled":       true,
 					"llm_provider":      "anthropic",
-					"llm_model":         "claude-sonnet-4-5",
+					"llm_model":         "claude-sonnet-5-5",
 					"anthropic_api_key": "sk-ant-...",
 				},
 				Cpus: utils.PointerTo("invalid"),
@@ -2180,7 +2180,7 @@ func TestValidateServiceSpec(t *testing.T) {
 				Config: map[string]any{
 					"llm_enabled":       true,
 					"llm_provider":      "anthropic",
-					"llm_model":         "claude-sonnet-4-5",
+					"llm_model":         "claude-sonnet-5-5",
 					"anthropic_api_key": "sk-ant-...",
 				},
 				Memory: utils.PointerTo("invalid"),
@@ -2199,7 +2199,7 @@ func TestValidateServiceSpec(t *testing.T) {
 				Config: map[string]any{
 					"llm_enabled":       true,
 					"llm_provider":      "anthropic",
-					"llm_model":         "claude-sonnet-4-5",
+					"llm_model":         "claude-sonnet-5-5",
 					"anthropic_api_key": "sk-ant-...",
 				},
 				OrchestratorOpts: &api.OrchestratorOpts{
@@ -2222,7 +2222,7 @@ func TestValidateServiceSpec(t *testing.T) {
 				Config: map[string]any{
 					"llm_enabled":       true,
 					"llm_provider":      "anthropic",
-					"llm_model":         "claude-sonnet-4-5",
+					"llm_model":         "claude-sonnet-5-5",
 					"anthropic_api_key": "sk-ant-...",
 				},
 				OrchestratorOpts: &api.OrchestratorOpts{
@@ -2506,7 +2506,7 @@ func TestValidateServiceSpec_DatabaseConnectionCrossValidation(t *testing.T) {
 			Config: map[string]any{
 				"llm_enabled":       true,
 				"llm_provider":      "anthropic",
-				"llm_model":         "claude-sonnet-4-5",
+				"llm_model":         "claude-sonnet-5-5",
 				"anthropic_api_key": "sk-ant-...",
 				"allow_writes":      true,
 			},
@@ -2528,7 +2528,7 @@ func TestValidateServiceSpec_DatabaseConnectionCrossValidation(t *testing.T) {
 			Config: map[string]any{
 				"llm_enabled":       true,
 				"llm_provider":      "anthropic",
-				"llm_model":         "claude-sonnet-4-5",
+				"llm_model":         "claude-sonnet-5-5",
 				"anthropic_api_key": "sk-ant-...",
 				"allow_writes":      true,
 			},
@@ -2550,7 +2550,7 @@ func TestValidateServiceSpec_DatabaseConnectionCrossValidation(t *testing.T) {
 			Config: map[string]any{
 				"llm_enabled":       true,
 				"llm_provider":      "anthropic",
-				"llm_model":         "claude-sonnet-4-5",
+				"llm_model":         "claude-sonnet-5-5",
 				"anthropic_api_key": "sk-ant-...",
 			},
 			DatabaseConnection: &api.DatabaseConnection{
@@ -2697,7 +2697,7 @@ func TestValidateDatabaseUpdate_ServiceBootstrapFields(t *testing.T) {
 	validMCPConfig := map[string]any{
 		"llm_enabled":       true,
 		"llm_provider":      "anthropic",
-		"llm_model":         "claude-sonnet-4-5",
+		"llm_model":         "claude-sonnet-5-5",
 		"anthropic_api_key": "sk-ant-...",
 	}
 
