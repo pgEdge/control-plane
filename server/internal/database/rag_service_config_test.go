@@ -156,7 +156,7 @@ func TestParseRAGServiceConfig_IsUpdateStillRequiresProviderAndModel(t *testing.
 					map[string]any{"table": "t", "text_column": "tc", "vector_column": "vc"},
 				},
 				"embedding_llm": map[string]any{"provider": "not-a-real-provider"},
-				"rag_llm":       map[string]any{"provider": "anthropic", "model": "claude-3", "api_key": "k"},
+				"rag_llm":       map[string]any{"provider": "anthropic", "model": "claude-sonnet-5-5", "api_key": "k"},
 			},
 		},
 	}
@@ -644,7 +644,7 @@ func TestParseRAGServiceConfig_MultiplePipelines(t *testing.T) {
 					map[string]any{"table": "t1", "text_column": "tc", "vector_column": "vc"},
 				},
 				"embedding_llm": map[string]any{"provider": "openai", "model": "text-embedding-3-small", "api_key": "k1"},
-				"rag_llm":       map[string]any{"provider": "anthropic", "model": "claude-3-haiku-20240307", "api_key": "k2"},
+				"rag_llm":       map[string]any{"provider": "anthropic", "model": "claude-haiku-4-5", "api_key": "k2"},
 			},
 			map[string]any{
 				"name": "pipeline-2",

@@ -2360,7 +2360,7 @@ func TestValidateServiceSpec_RAGUpdateOmitsAPIKey(t *testing.T) {
 						map[string]any{"table": "docs", "text_column": "content", "vector_column": "embedding"},
 					},
 					"embedding_llm": map[string]any{"provider": "voyage", "model": "voyage-3"},
-					"rag_llm":       map[string]any{"provider": "anthropic", "model": "claude-3"},
+					"rag_llm":       map[string]any{"provider": "anthropic", "model": "claude-sonnet-5-5"},
 				},
 			},
 		},

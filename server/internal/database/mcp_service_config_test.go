@@ -21,7 +21,7 @@ func anthropicBase() map[string]any {
 	return map[string]any{
 		"llm_enabled":       true,
 		"llm_provider":      "anthropic",
-		"llm_model":         "claude-3-5-sonnet-20241022",
+		"llm_model":         "claude-sonnet-5-5",
 		"anthropic_api_key": "sk-ant-key",
 	}
 }
@@ -72,7 +72,7 @@ func TestParseMCPServiceConfig(t *testing.T) {
 			cfg, errs := database.ParseMCPServiceConfig(anthropicBase(), false)
 			require.Empty(t, errs)
 			assert.Equal(t, "anthropic", cfg.LLMProvider)
-			assert.Equal(t, "claude-3-5-sonnet-20241022", cfg.LLMModel)
+			assert.Equal(t, "claude-sonnet-5-5", cfg.LLMModel)
 			require.NotNil(t, cfg.AnthropicAPIKey)
 			assert.Equal(t, "sk-ant-key", *cfg.AnthropicAPIKey)
 			assert.Nil(t, cfg.OpenAIAPIKey)
@@ -140,7 +140,7 @@ func TestParseMCPServiceConfig(t *testing.T) {
 			config := map[string]any{
 				"llm_enabled":                  true,
 				"llm_provider":                 "anthropic",
-				"llm_model":                    "claude-3-5-sonnet-20241022",
+				"llm_model":                    "claude-sonnet-5-5",
 				"anthropic_api_key":            "sk-ant-key",
 				"allow_writes":                 true,
 				"init_token":                   "my-init-token",
@@ -163,7 +163,7 @@ func TestParseMCPServiceConfig(t *testing.T) {
 			require.Empty(t, errs)
 
 			assert.Equal(t, "anthropic", cfg.LLMProvider)
-			assert.Equal(t, "claude-3-5-sonnet-20241022", cfg.LLMModel)
+			assert.Equal(t, "claude-sonnet-5-5", cfg.LLMModel)
 			require.NotNil(t, cfg.AllowWrites)
 			assert.True(t, *cfg.AllowWrites)
 			require.NotNil(t, cfg.InitToken)
@@ -204,7 +204,7 @@ func TestParseMCPServiceConfig(t *testing.T) {
 		t.Run("missing llm_provider", func(t *testing.T) {
 			config := map[string]any{
 				"llm_enabled":       true,
-				"llm_model":         "claude-3-5-sonnet-20241022",
+				"llm_model":         "claude-sonnet-5-5",
 				"anthropic_api_key": "sk-ant-key",
 			}
 			_, errs := database.ParseMCPServiceConfig(config, false)
@@ -227,7 +227,7 @@ func TestParseMCPServiceConfig(t *testing.T) {
 			config := map[string]any{
 				"llm_enabled":       true,
 				"llm_provider":      "",
-				"llm_model":         "claude-3-5-sonnet-20241022",
+				"llm_model":         "claude-sonnet-5-5",
 				"anthropic_api_key": "sk-ant-key",
 			}
 			_, errs := database.ParseMCPServiceConfig(config, false)
@@ -262,7 +262,7 @@ func TestParseMCPServiceConfig(t *testing.T) {
 			config := map[string]any{
 				"llm_enabled":  true,
 				"llm_provider": "anthropic",
-				"llm_model":    "claude-3-5-sonnet-20241022",
+				"llm_model":    "claude-sonnet-5-5",
 			}
 			_, errs := database.ParseMCPServiceConfig(config, false)
 			require.NotEmpty(t, errs)
@@ -273,7 +273,7 @@ func TestParseMCPServiceConfig(t *testing.T) {
 			config := map[string]any{
 				"llm_enabled":       true,
 				"llm_provider":      "anthropic",
-				"llm_model":         "claude-3-5-sonnet-20241022",
+				"llm_model":         "claude-sonnet-5-5",
 				"anthropic_api_key": "",
 			}
 			_, errs := database.ParseMCPServiceConfig(config, false)
@@ -285,7 +285,7 @@ func TestParseMCPServiceConfig(t *testing.T) {
 			config := map[string]any{
 				"llm_enabled":       true,
 				"llm_provider":      "anthropic",
-				"llm_model":         "claude-3-5-sonnet-20241022",
+				"llm_model":         "claude-sonnet-5-5",
 				"anthropic_api_key": nil,
 			}
 			_, errs := database.ParseMCPServiceConfig(config, false)
@@ -385,7 +385,7 @@ func TestParseMCPServiceConfig(t *testing.T) {
 			config := map[string]any{
 				"llm_enabled":       true,
 				"llm_provider":      "anthropic",
-				"llm_model":         "claude-3-5-sonnet-20241022",
+				"llm_model":         "claude-sonnet-5-5",
 				"anthropic_api_key": 12345,
 			}
 			_, errs := database.ParseMCPServiceConfig(config, false)
