@@ -203,7 +203,7 @@ var ServiceSpec = g.Type("ServiceSpec", func() {
 		g.Description("Service-specific configuration. For MCP services, this includes llm_provider, llm_model, and provider-specific API keys.")
 		g.Example(map[string]any{
 			"llm_provider":      "anthropic",
-			"llm_model":         "claude-sonnet-4-5",
+			"llm_model":         "claude-sonnet-5-5",
 			"anthropic_api_key": "sk-ant-...",
 		})
 		g.Example(map[string]any{

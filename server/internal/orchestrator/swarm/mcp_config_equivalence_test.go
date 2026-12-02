@@ -71,7 +71,7 @@ func TestMCPConfigEquivalence(t *testing.T) {
 			config: &database.MCPServiceConfig{
 				LLMEnabled:      utils.PointerTo(true),
 				LLMProvider:     "anthropic",
-				LLMModel:        "claude-sonnet-4-5",
+				LLMModel:        "claude-sonnet-5-5",
 				AnthropicAPIKey: utils.PointerTo("sk-ant"),
 				LLMTemperature:  utils.PointerTo(0.2),
 				LLMMaxTokens:    utils.PointerTo(1024),
