@@ -17,8 +17,6 @@ current release.
 - Database upgrades are not supported via the API. Minor version upgrades can be
   performed manually by a system administrator. Further support for package
   management and database upgrades will be added in subsequent releases.
-- Supporting Services are not yet supported on systemd clusters; support is
-  coming in a subsequent release.
 - All hosts in a cluster must use the same orchestrator (either `swarm` or
   `systemd`); the orchestrator must not change after the cluster is initialized.
 
