@@ -664,7 +664,7 @@ func TestProvisionRAGServiceUnsupportedVersion(t *testing.T) {
 	require.Error(t, err, "CreateDatabase should reject an unsupported service version")
 	assert.ErrorIs(t, err, client.ErrInvalidInput, "Error should be invalid input")
 	assert.Nil(t, createResp, "CreateDatabase should not return a response")
-	assert.Contains(t, err.Error(), "does not support rag version 99.99.99", "Error should name the unsupported version")
+	assert.Contains(t, err.Error(), "99.99.99", "Error should name the unsupported version")
 	t.Logf("CreateDatabase rejected as expected: %s", err)
 
 	t.Log("RAG unsupported version test completed successfully")

@@ -8,7 +8,7 @@
 # IP on the compose network.
 #
 #   make ci-systemd-up SYSTEMD_OS=rocky-9-community
-#   make test-e2e E2E_FIXTURE=docker-systemd-rocky9-community
+#   make test-e2e E2E_FIXTURE=docker-systemd-rocky-9-community
 #   make ci-systemd-down SYSTEMD_OS=rocky-9-community
 name: cp-systemd-rocky-9-community
 
@@ -34,21 +34,21 @@ x-host: &host
 services:
   host-1:
     <<: *host
-    container_name: cp-rocky9-community-host-1
+    container_name: cp-rocky-9-community-host-1
     hostname: host-1
     ports:
       - "127.0.0.1:3020:3000"
 
   host-2:
     <<: *host
-    container_name: cp-rocky9-community-host-2
+    container_name: cp-rocky-9-community-host-2
     hostname: host-2
     ports:
       - "127.0.0.1:3021:3000"
 
   host-3:
     <<: *host
-    container_name: cp-rocky9-community-host-3
+    container_name: cp-rocky-9-community-host-3
     hostname: host-3
     ports:
       - "127.0.0.1:3022:3000"

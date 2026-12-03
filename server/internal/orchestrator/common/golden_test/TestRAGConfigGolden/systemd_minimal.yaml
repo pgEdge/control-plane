@@ -19,7 +19,7 @@ pipelines:
     model: text-embedding-3-small
   rag_llm:
     provider: anthropic
-    model: claude-sonnet-4-5
+    model: claude-sonnet-5-5
   api_keys:
     anthropic: /etc/pgedge-rag/inst-1/keys/default_rag.key
     openai: /etc/pgedge-rag/inst-1/keys/default_embedding.key

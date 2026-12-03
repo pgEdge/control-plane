@@ -65,7 +65,7 @@ database with one MCP service instance:
                         "config": {
                             "llm_enabled": true,
                             "llm_provider": "anthropic",
-                            "llm_model": "claude-sonnet-4-5",
+                            "llm_model": "claude-sonnet-5-5",
                             "anthropic_api_key": "sk-ant-..."
                         }
                     }

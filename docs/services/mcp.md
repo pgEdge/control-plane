@@ -39,7 +39,7 @@ configuration fields:
 |------------------------|---------|---------|-------------|
 | `llm_enabled`          | boolean | `false` | Set to `true` to enable the LLM proxy. When `false`, the fields below must not be provided. |
 | `llm_provider`         | string  | —       | The LLM provider to use. One of: `anthropic`, `openai`, `gemini`, `ollama`. Required when `llm_enabled` is `true`. |
-| `llm_model`            | string  | —       | The model name for the selected provider (e.g., `claude-sonnet-4-5`, `gpt-4o`, `gemini-2.5-flash`, `llama3.2`). Required when `llm_enabled` is `true`. |
+| `llm_model`            | string  | —       | The model name for the selected provider (e.g., `claude-sonnet-5-5`, `gpt-4o`, `gemini-2.5-flash`, `llama3.2`). Required when `llm_enabled` is `true`. |
 | `anthropic_api_key`    | string  | —       | Your Anthropic API key. Required when `llm_provider` is `anthropic`. |
 | `openai_api_key`       | string  | —       | Your OpenAI API key. Required when `llm_provider` is `openai`. |
 | `gemini_api_key`       | string  | —       | Your Gemini API key. Required when `llm_provider` is `gemini`. |
@@ -276,7 +276,7 @@ Anthropic as the provider:
                         "config": {
                             "llm_enabled": true,
                             "llm_provider": "anthropic",
-                            "llm_model": "claude-sonnet-4-5",
+                            "llm_model": "claude-sonnet-5-5",
                             "anthropic_api_key": "sk-ant-...",
                             "init_token": "my-bootstrap-token",
                             "init_users": [

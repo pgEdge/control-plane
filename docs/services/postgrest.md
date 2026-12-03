@@ -251,16 +251,32 @@ configuration change or restart needed.
 
 ## Schema Cache
 
-PostgREST caches your database schema at startup. To expose a newly
-added table or view without restarting the container, send a POST
-request to the admin server:
+PostgREST caches your database schema at startup. To expose a newly added
+table or view without restarting the service, run the following `NOTIFY`
+command to reload the schema cache:
 
-```sh
-curl -X POST http://host-1:3101/notify-reload
+```sql
+NOTIFY pgrst, 'reload schema';
 ```
 
-The admin port is always one higher than your main PostgREST port
-(`{port} + 1`).
+The `NOTIFY` command works with both the Docker Swarm and systemd
+orchestrators. Run the command while connected to the database that
+PostgREST serves; Postgres delivers notifications only within a single
+database. Each PostgREST instance listens on the Postgres primary that the
+instance connects to; this is usually the primary of the node on the same
+host. Spock does not replicate notifications between nodes. In a multi-node
+database, run the command on every primary that a PostgREST instance uses,
+after the schema change has replicated to that node. To find those
+primaries, run the following query on each node's primary:
+
+```sql
+SELECT datname, client_addr, application_name
+FROM pg_stat_activity
+WHERE application_name ILIKE '%postgrest%'
+  AND datname = current_database();
+```
+
+The Control Plane does not expose the PostgREST admin server on the host.
 
 To trigger a full redeploy with a fresh schema cache, update the
 service spec (for example, change `db_schemas`) and submit an update

@@ -36,7 +36,7 @@ func testRAGServiceConfig() *database.RAGServiceConfig {
 				},
 				RAGLLM: database.RAGPipelineLLMConfig{
 					Provider: "anthropic",
-					Model:    "claude-sonnet-4-5",
+					Model:    "claude-sonnet-5-5",
 					APIKey:   utils.PointerTo("sk-ant"),
 				},
 			},

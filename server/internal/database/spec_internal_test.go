@@ -2,6 +2,7 @@ package database
 
 import (
 	"maps"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -165,6 +166,12 @@ func TestValidateServiceHosts(t *testing.T) {
 			SupportedServices:      map[string][]string{"postgrest": {"14.5"}},
 			DefaultServiceVersions: map[string]string{"postgrest": "14.5"},
 		},
+		"host-systemd-2": {
+			ID:                     "host-systemd-2",
+			Orchestrator:           config.OrchestratorSystemD,
+			SupportedServices:      map[string][]string{},
+			DefaultServiceVersions: map[string]string{},
+		},
 	}
 	postgrest := func(version string, hostIDs ...string) *ServiceSpec {
 		return &ServiceSpec{
@@ -219,7 +226,16 @@ func TestValidateServiceHosts(t *testing.T) {
 				svc.OrchestratorOpts = &OrchestratorOpts{Swarm: &SwarmOpts{Image: "registry.example.com/postgrest:dev"}}
 				return svc
 			}(),
-			expectedErr: `service "api": host host-systemd does not support postgrest version 99.0`,
+			expectedErr: `service 'postgrest' version '99.0' is not installed on host 'host-systemd'`,
+		},
+		{
+			name: "service not installed on a systemd host",
+			service: func() *ServiceSpec {
+				svc := postgrest("latest", "host-systemd-2")
+				svc.Port = utils.PointerTo(0)
+				return svc
+			}(),
+			expectedErr: `service 'postgrest' is not installed on host 'host-systemd-2'`,
 		},
 		{
 			name:    "host without supported services is not validated",
@@ -253,6 +269,26 @@ func TestValidateServiceHosts(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("returns every error", func(t *testing.T) {
+		mcp := &ServiceSpec{
+			ServiceID:   "mcp-server",
+			ServiceType: "mcp",
+			Version:     "latest",
+			HostIDs:     []string{"host-systemd", "host-systemd-2"},
+			Port:        utils.PointerTo(0),
+		}
+		api := postgrest("latest", "host-systemd", "host-systemd-2", "host-5")
+		api.Port = utils.PointerTo(0)
+
+		err := validateServiceHosts([]*ServiceSpec{api, mcp}, hostsByID)
+		assert.EqualError(t, err, strings.Join([]string{
+			`service 'postgrest' is not installed on host 'host-systemd-2'`,
+			`service "api": host host-5 not found`,
+			`service 'mcp' is not installed on host 'host-systemd'`,
+			`service 'mcp' is not installed on host 'host-systemd-2'`,
+		}, "\n"))
+	})
 }
 
 func TestValidateSpockRequirements(t *testing.T) {

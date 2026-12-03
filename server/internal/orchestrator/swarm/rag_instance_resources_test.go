@@ -42,7 +42,7 @@ func minimalRAGConfig() map[string]any {
 				},
 				"rag_llm": map[string]any{
 					"provider": "anthropic",
-					"model":    "claude-sonnet-4-5",
+					"model":    "claude-sonnet-5-5",
 					"api_key":  "sk-ant",
 				},
 			},

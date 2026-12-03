@@ -188,7 +188,7 @@ The following table describes the LLM configuration fields:
 | Field | Type | Description |
 |---|---|---|
 | `provider` | string | Required. The LLM provider. One of: `anthropic`, `openai`, `gemini`, `ollama`. |
-| `model` | string | Required. The model name (e.g., `claude-sonnet-4-5`, `gpt-4o`, `gemini-2.5-flash`, `llama3.2`). |
+| `model` | string | Required. The model name (e.g., `claude-sonnet-5-5`, `gpt-4o`, `gemini-2.5-flash`, `llama3.2`). |
 | `api_key` | string | API key for the provider. Required for `anthropic`, `openai`, and `gemini`. Not used for `ollama`. |
 | `base_url` | string | Optional. Custom base URL for API gateway routing. Required for `ollama` - set this to the network-accessible address of your Ollama server (e.g., `http://192.168.1.10:11434`). |
 
@@ -377,7 +377,7 @@ that uses OpenAI for embeddings and Anthropic Claude to generate answers:
                                     },
                                     "rag_llm": {
                                         "provider": "anthropic",
-                                        "model": "claude-sonnet-4-5",
+                                        "model": "claude-sonnet-5-5",
                                         "api_key": "sk-ant-..."
                                     },
                                     "token_budget": 4000,
@@ -505,7 +505,7 @@ matching):
                                     },
                                     "rag_llm": {
                                         "provider": "anthropic",
-                                        "model": "claude-sonnet-4-5",
+                                        "model": "claude-sonnet-5-5",
                                         "api_key": "sk-ant-..."
                                     },
                                     "search": {
@@ -573,7 +573,7 @@ of retrieved documents:
                                     },
                                     "rag_llm": {
                                         "provider": "anthropic",
-                                        "model": "claude-sonnet-4-5",
+                                        "model": "claude-sonnet-5-5",
                                         "api_key": "sk-ant-..."
                                     },
                                     "rerank": {
@@ -714,7 +714,7 @@ In the following example, two pipelines share default values for
                                     },
                                     "rag_llm": {
                                         "provider": "anthropic",
-                                        "model": "claude-sonnet-4-5",
+                                        "model": "claude-sonnet-5-5",
                                         "api_key": "sk-ant-..."
                                     }
                                 },
@@ -735,7 +735,7 @@ In the following example, two pipelines share default values for
                                     },
                                     "rag_llm": {
                                         "provider": "anthropic",
-                                        "model": "claude-sonnet-4-5",
+                                        "model": "claude-sonnet-5-5",
                                         "api_key": "sk-ant-..."
                                     },
                                     "top_n": 5
@@ -822,7 +822,7 @@ URL stays stable across container restarts.
                                     },
                                     "rag_llm": {
                                         "provider": "anthropic",
-                                        "model": "claude-sonnet-4-5",
+                                        "model": "claude-sonnet-5-5",
                                         "api_key": "sk-ant-..."
                                     },
                                     "token_budget": 4000,
@@ -1057,7 +1057,7 @@ array:
                                     },
                                     "rag_llm": {
                                         "provider": "anthropic",
-                                        "model": "claude-sonnet-4-5",
+                                        "model": "claude-sonnet-5-5",
                                         "api_key": "sk-ant-NEW-KEY"
                                     },
                                     "token_budget": 4000,

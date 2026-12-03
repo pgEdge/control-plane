@@ -142,7 +142,7 @@ func TestExtractRAGAPIKeys_AllProviders(t *testing.T) {
 				},
 				RAGLLM: database.RAGPipelineLLMConfig{
 					Provider: "anthropic",
-					Model:    "claude-sonnet-4-5",
+					Model:    "claude-sonnet-5-5",
 					APIKey:   &ragKey,
 				},
 			},
@@ -200,7 +200,7 @@ func TestExtractRAGAPIKeys_MultiPipeline(t *testing.T) {
 				},
 				RAGLLM: database.RAGPipelineLLMConfig{
 					Provider: "anthropic",
-					Model:    "claude-sonnet-4-5",
+					Model:    "claude-sonnet-5-5",
 					APIKey:   &k2,
 				},
 			},
@@ -317,7 +317,7 @@ func TestGenerateRAGInstanceResources_IncludesKeysResource(t *testing.T) {
 						},
 						"rag_llm": map[string]any{
 							"provider": "anthropic",
-							"model":    "claude-sonnet-4-5",
+							"model":    "claude-sonnet-5-5",
 							"api_key":  "sk-ant",
 						},
 					},

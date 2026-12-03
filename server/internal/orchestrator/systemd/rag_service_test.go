@@ -60,7 +60,7 @@ func TestGenerateRAGInstanceResources(t *testing.T) {
 						map[string]any{"table": "docs", "text_column": "content", "vector_column": "embedding"},
 					},
 					"embedding_llm": map[string]any{"provider": "openai", "model": "text-embedding-3-small", "api_key": "sk-embed"},
-					"rag_llm":       map[string]any{"provider": "anthropic", "model": "claude-sonnet-4-5", "api_key": "sk-ant"},
+					"rag_llm":       map[string]any{"provider": "anthropic", "model": "claude-sonnet-5-5", "api_key": "sk-ant"},
 				},
 			},
 		}

@@ -36,7 +36,7 @@ func minimalRAGParams() *RAGConfigParams {
 					},
 					RAGLLM: database.RAGPipelineLLMConfig{
 						Provider: "anthropic",
-						Model:    "claude-sonnet-4-5",
+						Model:    "claude-sonnet-5-5",
 						APIKey:   &apiKey,
 					},
 				},
@@ -147,7 +147,7 @@ func TestGenerateRAGConfig_APIKeyPaths_VoyageEmbedding(t *testing.T) {
 					},
 					RAGLLM: database.RAGPipelineLLMConfig{
 						Provider: "anthropic",
-						Model:    "claude-sonnet-4-5",
+						Model:    "claude-sonnet-5-5",
 						APIKey:   &antKey,
 					},
 				},

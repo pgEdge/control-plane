@@ -857,7 +857,7 @@ Use these examples to verify your integration or to hand-test with `curl`.
         "port": 8080,
         "config": {
           "llm_provider": "anthropic",
-          "llm_model": "claude-sonnet-4-5",
+          "llm_model": "claude-sonnet-5-5",
           "anthropic_api_key": "sk-ant-..."
         },
         "database_connection": {
@@ -918,7 +918,7 @@ Other common validation errors:
         "port": 8080,
         "config": {
           "llm_provider": "anthropic",
-          "llm_model": "claude-sonnet-4-5"
+          "llm_model": "claude-sonnet-5-5"
         }
       }
     ]
@@ -985,7 +985,7 @@ accordingly.
         "host_ids": ["host-1"],
         "config": {
           "llm_provider": "anthropic",
-          "llm_model": "claude-sonnet-4-5",
+          "llm_model": "claude-sonnet-5-5",
           "anthropic_api_key": "sk-ant-..."
         }
       },
@@ -1567,7 +1567,7 @@ func TestProvisionMCPService(t *testing.T) {
                     HostIds:     []controlplane.Identifier{controlplane.Identifier(host1)},
                     Config: map[string]any{
                         "llm_provider":      "anthropic",
-                        "llm_model":         "claude-sonnet-4-5",
+                        "llm_model":         "claude-sonnet-5-5",
                         "anthropic_api_key": "sk-ant-test-key-12345",
                     },
                 },

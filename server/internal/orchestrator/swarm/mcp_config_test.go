@@ -99,7 +99,7 @@ func TestGenerateMCPConfig_LLMEnabled_SectionPresent(t *testing.T) {
 		Config: &database.MCPServiceConfig{
 			LLMEnabled:      utils.PointerTo(true),
 			LLMProvider:     "anthropic",
-			LLMModel:        "claude-sonnet-4-5",
+			LLMModel:        "claude-sonnet-5-5",
 			AnthropicAPIKey: strPtr("sk-ant-api03-test"),
 		},
 		DatabaseName:  "mydb",
@@ -123,8 +123,8 @@ func TestGenerateMCPConfig_LLMEnabled_SectionPresent(t *testing.T) {
 	if cfg.LLM.Provider != "anthropic" {
 		t.Errorf("llm.provider = %q, want %q", cfg.LLM.Provider, "anthropic")
 	}
-	if cfg.LLM.Model != "claude-sonnet-4-5" {
-		t.Errorf("llm.model = %q, want %q", cfg.LLM.Model, "claude-sonnet-4-5")
+	if cfg.LLM.Model != "claude-sonnet-5-5" {
+		t.Errorf("llm.model = %q, want %q", cfg.LLM.Model, "claude-sonnet-5-5")
 	}
 }
 
@@ -133,7 +133,7 @@ func TestGenerateMCPConfig_LLMEnabled_DefaultTuning(t *testing.T) {
 		Config: &database.MCPServiceConfig{
 			LLMEnabled:      utils.PointerTo(true),
 			LLMProvider:     "anthropic",
-			LLMModel:        "claude-sonnet-4-5",
+			LLMModel:        "claude-sonnet-5-5",
 			AnthropicAPIKey: strPtr("sk-ant-api03-test"),
 		},
 		DatabaseName:  "mydb",
@@ -247,7 +247,7 @@ func TestGenerateMCPConfig_ProviderKeys_Anthropic(t *testing.T) {
 		Config: &database.MCPServiceConfig{
 			LLMEnabled:      utils.PointerTo(true),
 			LLMProvider:     "anthropic",
-			LLMModel:        "claude-sonnet-4-5",
+			LLMModel:        "claude-sonnet-5-5",
 			AnthropicAPIKey: &apiKey,
 		},
 		DatabaseName:  "mydb",
@@ -463,7 +463,7 @@ func TestGenerateMCPConfig_EmbeddingPresent(t *testing.T) {
 		Config: &database.MCPServiceConfig{
 			LLMEnabled:        utils.PointerTo(true),
 			LLMProvider:       "anthropic",
-			LLMModel:          "claude-sonnet-4-5",
+			LLMModel:          "claude-sonnet-5-5",
 			AnthropicAPIKey:   strPtr("sk-ant-api03-test"),
 			EmbeddingProvider: &embProvider,
 			EmbeddingModel:    &embModel,
@@ -1047,7 +1047,7 @@ func TestGenerateMCPConfig_KBEnabled_WithLLMAndEmbedding(t *testing.T) {
 		Config: &database.MCPServiceConfig{
 			LLMEnabled:          utils.PointerTo(true),
 			LLMProvider:         "anthropic",
-			LLMModel:            "claude-sonnet-4-5",
+			LLMModel:            "claude-sonnet-5-5",
 			AnthropicAPIKey:     strPtr("sk-ant-api03-test"),
 			EmbeddingProvider:   strPtr("voyage"),
 			EmbeddingModel:      strPtr("voyage-3"),

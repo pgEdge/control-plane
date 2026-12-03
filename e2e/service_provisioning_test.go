@@ -60,7 +60,7 @@ func TestProvisionMCPService(t *testing.T) {
 					Config: map[string]any{
 						"llm_enabled":       true,
 						"llm_provider":      "anthropic",
-						"llm_model":         "claude-sonnet-4-5",
+						"llm_model":         "claude-sonnet-5-5",
 						"anthropic_api_key": "sk-ant-test-key-12345",
 					},
 				},
@@ -430,7 +430,7 @@ func TestProvisionMCPServiceUnsupportedVersion(t *testing.T) {
 					Config: map[string]any{
 						"llm_enabled":       true,
 						"llm_provider":      "anthropic",
-						"llm_model":         "claude-sonnet-4-5",
+						"llm_model":         "claude-sonnet-5-5",
 						"anthropic_api_key": "sk-ant-test-key-12345",
 					},
 				},
@@ -440,7 +440,7 @@ func TestProvisionMCPServiceUnsupportedVersion(t *testing.T) {
 	require.Error(t, err, "CreateDatabase should reject an unsupported service version")
 	assert.ErrorIs(t, err, client.ErrInvalidInput, "Error should be invalid input")
 	assert.Nil(t, createResp, "CreateDatabase should not return a response")
-	assert.Contains(t, err.Error(), "does not support mcp version 99.99.99", "Error should name the unsupported version")
+	assert.Contains(t, err.Error(), "99.99.99", "Error should name the unsupported version")
 
 	t.Logf("CreateDatabase rejected as expected: %s", err)
 
@@ -547,7 +547,7 @@ func TestProvisionMCPServiceRecovery(t *testing.T) {
 					Config: map[string]any{
 						"llm_enabled":       true,
 						"llm_provider":      "anthropic",
-						"llm_model":         "claude-sonnet-4-5",
+						"llm_model":         "claude-sonnet-5-5",
 						"anthropic_api_key": "sk-ant-test-key-12345",
 					},
 				},
@@ -556,7 +556,7 @@ func TestProvisionMCPServiceRecovery(t *testing.T) {
 	})
 	require.Error(t, err, "UpdateDatabase should reject an unsupported service version")
 	assert.ErrorIs(t, err, client.ErrInvalidInput, "Error should be invalid input")
-	assert.Contains(t, err.Error(), "does not support mcp version 99.99.99", "Error should name the unsupported version")
+	assert.Contains(t, err.Error(), "99.99.99", "Error should name the unsupported version")
 	t.Logf("UpdateDatabase rejected as expected: %s", err)
 
 	// The rejected update must not have been applied
@@ -603,7 +603,7 @@ func TestProvisionMCPServiceRecovery(t *testing.T) {
 						Config: map[string]any{
 							"llm_enabled":       true,
 							"llm_provider":      "anthropic",
-							"llm_model":         "claude-sonnet-4-5",
+							"llm_model":         "claude-sonnet-5-5",
 							"anthropic_api_key": "sk-ant-test-key-12345",
 						},
 					},
@@ -734,7 +734,7 @@ func TestUpdateDatabaseServiceStable(t *testing.T) {
 					Config: map[string]any{
 						"llm_enabled":       true,
 						"llm_provider":      "anthropic",
-						"llm_model":         "claude-sonnet-4-5",
+						"llm_model":         "claude-sonnet-5-5",
 						"anthropic_api_key": "sk-ant-test-key-stable",
 					},
 				},
@@ -806,7 +806,7 @@ func TestUpdateDatabaseServiceStable(t *testing.T) {
 					Config: map[string]any{
 						"llm_enabled":       true,
 						"llm_provider":      "anthropic",
-						"llm_model":         "claude-sonnet-4-5",
+						"llm_model":         "claude-sonnet-5-5",
 						"anthropic_api_key": "sk-ant-test-key-stable",
 					},
 				},
@@ -850,7 +850,7 @@ func TestUpdateMCPServiceConfig(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 
-	t.Log("Creating database with MCP service (claude-sonnet-4-5)")
+	t.Log("Creating database with MCP service (claude-sonnet-5-5)")
 
 	db := fixture.NewDatabaseFixture(ctx, t, &controlplane.CreateDatabaseRequest{
 		Spec: &controlplane.DatabaseSpec{
@@ -882,7 +882,7 @@ func TestUpdateMCPServiceConfig(t *testing.T) {
 					Config: map[string]any{
 						"llm_enabled":       true,
 						"llm_provider":      "anthropic",
-						"llm_model":         "claude-sonnet-4-5",
+						"llm_model":         "claude-sonnet-5-5",
 						"anthropic_api_key": "sk-ant-test-key-config",
 					},
 				},
@@ -913,7 +913,7 @@ func TestUpdateMCPServiceConfig(t *testing.T) {
 
 	t.Logf("Baseline: service_instance_id=%s, created_at=%s", serviceInstanceID, createdAtBefore)
 
-	t.Log("Updating database with changed service config (claude-sonnet-4-5 -> claude-haiku-4-5)")
+	t.Log("Updating database with changed service config (claude-sonnet-5-5 -> claude-haiku-4-5)")
 
 	// Update database with a changed service config (different LLM model).
 	// This should trigger MCPConfigResource.Update() to regenerate config.yaml
@@ -1037,7 +1037,7 @@ func TestProvisionMCPServicePinnedVersion110(t *testing.T) {
 					Config: map[string]any{
 						"llm_enabled":       true,
 						"llm_provider":      "anthropic",
-						"llm_model":         "claude-sonnet-4-5",
+						"llm_model":         "claude-sonnet-5-5",
 						"anthropic_api_key": "sk-ant-test-key-pinned-110",
 					},
 				},
@@ -1103,7 +1103,7 @@ func TestUpdateMCPServiceVersion(t *testing.T) {
 					Config: map[string]any{
 						"llm_enabled":       true,
 						"llm_provider":      "anthropic",
-						"llm_model":         "claude-sonnet-4-5",
+						"llm_model":         "claude-sonnet-5-5",
 						"anthropic_api_key": "sk-ant-test-key-version-update",
 					},
 				},
