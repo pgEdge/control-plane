@@ -252,12 +252,14 @@ licenses:
 licenses-ci: licenses
 	@sort NOTICE.txt > ./licenses-ci-local.txt
 	@git show HEAD:NOTICE.txt | sort > ./licenses-ci-upstream.txt
-	@if ! diff ./licenses-ci-local.txt ./licenses-ci-upstream.txt > /dev/null; then \
+	@if ! diff -u ./licenses-ci-upstream.txt ./licenses-ci-local.txt > ./licenses-ci.diff; then \
+		cat ./licenses-ci.diff; \
 		echo "Please commit the updated NOTICE.txt file via 'make licenses'."; \
+		echo "The sorted diff is in licenses-ci.diff."; \
 		rm ./licenses-ci-local.txt ./licenses-ci-upstream.txt; \
 		exit 1; \
 	fi
-	@rm ./licenses-ci-local.txt ./licenses-ci-upstream.txt
+	@rm ./licenses-ci-local.txt ./licenses-ci-upstream.txt ./licenses-ci.diff
 	@echo "NOTICE.txt is up to date."
 
 .PHONY: ci
@@ -646,9 +648,13 @@ ci-systemd-package:
 	echo "using $$pkg"; \
 	cp "$$pkg" $(systemd_ci_dir)/pgedge-control-plane.$$ext
 
+# Set SKIP_PACKAGE_BUILD=1 to use packages that are already in dist/, e.g. ones
+# that an earlier CI job built.
 .PHONY: ci-systemd-up
 ci-systemd-up: ci-sbom-placeholder
+ifneq ($(SKIP_PACKAGE_BUILD),1)
 	$(MAKE) goreleaser-test-release
+endif
 	$(MAKE) ci-systemd-package
 	$(docker_compose_systemd_ci) up --build --detach --wait --wait-timeout 300
 
