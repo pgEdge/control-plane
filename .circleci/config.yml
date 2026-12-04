@@ -39,7 +39,6 @@ commands:
           key: v4-go-mod-{{ checksum "/tmp/mod-checksums.txt" }}
           paths:
             - /home/circleci/.go_workspace/pkg/mod
-            - /home/circleci/.go_workspace/bin/gotestsum
             - /home/circleci/.cache/go-build
   docker_setup:
     steps:
@@ -68,9 +67,26 @@ commands:
         description: The install targets from common.mk, e.g. install-test-tools.
         type: string
     steps:
+      # Each job caches its own tools. common.mk pins the tool versions and
+      # this file lists each job's targets, so a cache hit has the right
+      # tools and we skip the install, which would rebuild them otherwise.
+      - restore_cache:
+          keys:
+            - v1-tools-{{ .Environment.CIRCLE_JOB }}-{{ checksum "common.mk" }}-{{ checksum ".circleci/config.yml" }}
       - run:
           name: Install tools
-          command: make << parameters.targets >>
+          command: |
+            marker=/home/circleci/.go_workspace/bin/.tools-installed
+            if [ -f "$marker" ]; then
+              echo "Using the tools from the cache"
+            else
+              make << parameters.targets >>
+              touch "$marker"
+            fi
+      - save_cache:
+          key: v1-tools-{{ .Environment.CIRCLE_JOB }}-{{ checksum "common.mk" }}-{{ checksum ".circleci/config.yml" }}
+          paths:
+            - /home/circleci/.go_workspace/bin
   basic_check_setup:
     steps:
       - go_setup
@@ -188,7 +204,7 @@ jobs:
 
   test_e2e:
     executor: common
-    parallelism: 3
+    parallelism: 4
     steps:
       - e2e_setup
       - select_e2e_tests
