@@ -24,9 +24,10 @@ import (
 	"github.com/pgEdge/control-plane/server/internal/validation"
 )
 
-// validatePostgreSQLConf validates that each parameter is only set once, and
-// the type and list syntax of shared_preload_libraries. The requirement to
-// include spock depends on the database's version, so it's checked in
+// validatePostgreSQLConf validates that each parameter is only set once, that
+// ssl_max_protocol_version allows TLS 1.3, and the type and list syntax of
+// shared_preload_libraries. The requirement to include spock depends on the
+// database's version, so it's checked in
 // database.Service.PopulateSpecDefaults after versions are defaulted.
 func validatePostgreSQLConf(conf map[string]any, path validation.Path) []error {
 	// Parameter names are case-insensitive, so keys are grouped by their
@@ -56,21 +57,35 @@ func validatePostgreSQLConf(conf map[string]any, path validation.Path) []error {
 		return errs
 	}
 
+	// The Control Plane requires TLS 1.3 to connect to Postgres, so a lower
+	// maximum would lock it out of the database, and it couldn't update or
+	// delete the database afterwards.
+	if keys, ok := keysByName["ssl_max_protocol_version"]; ok {
+		key := keys[0]
+		if strVal, ok := conf[key].(string); ok {
+			switch strings.ToLower(strings.TrimSpace(strVal)) {
+			case "tlsv1", "tlsv1.1", "tlsv1.2":
+				err := fmt.Errorf("%q must be TLSv1.3 or empty, since the Control Plane requires TLS 1.3 to connect to Postgres", key)
+				errs = append(errs, validation.NewError(err, path.AppendMapKey(key)))
+			}
+		}
+	}
+
 	keys, ok := keysByName["shared_preload_libraries"]
 	if !ok {
-		return nil
+		return errs
 	}
 	key := keys[0]
 	strVal, ok := conf[key].(string)
 	if !ok {
 		err := fmt.Errorf("%q must be a string", key)
-		return []error{validation.NewError(err, path.AppendMapKey(key))}
+		return append(errs, validation.NewError(err, path.AppendMapKey(key)))
 	}
 	if _, err := postgres.SplitLibraryList(strVal); err != nil {
 		err := fmt.Errorf("%q has invalid list syntax: %w", key, err)
-		return []error{validation.NewError(err, path.AppendMapKey(key))}
+		return append(errs, validation.NewError(err, path.AppendMapKey(key)))
 	}
-	return nil
+	return errs
 }
 
 // validatePgHbaConf checks that every non-comment pg_hba_conf entry parses.
