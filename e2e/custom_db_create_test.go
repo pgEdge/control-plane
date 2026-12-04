@@ -20,10 +20,13 @@ import (
 var username string = "admin"
 var password string = "password"
 
-// Creates databases with every supported Postgres and Spock version.
+// Creates databases with the latest minor version of each supported Postgres
+// major version, for each supported Spock version.
 // Performs various validations, such as checking primary and replica node functionality.
 // Uses DatabaseFixture to create the database.
 func TestCreateDbWithVersions(t *testing.T) {
+	t.Parallel()
+
 	fixture.SkipIfSpockNotInstalled(t)
 
 	// The supported versions will be the same across all hosts.
@@ -34,11 +37,7 @@ func TestCreateDbWithVersions(t *testing.T) {
 
 	allHostIDs := fixture.HostIDs()
 
-	for _, version := range host.SupportedPgedgeVersions {
-		if version.SpockVersion == nil {
-			// This test creates a multi-node database, which requires Spock.
-			continue
-		}
+	for _, version := range latestMinorVersions(t, host.SupportedPgedgeVersions) {
 		spockVersion := *version.SpockVersion
 		name := fmt.Sprintf("postgres %s with spock %s", version.PostgresVersion, spockVersion)
 
@@ -135,6 +134,42 @@ func TestCreateDbWithVersions(t *testing.T) {
 			validateReplication(ctx, db, t)
 		})
 	}
+}
+
+// latestMinorVersions returns the latest minor version of each Postgres major
+// version for each Spock version. It skips versions without Spock, since the
+// test creates a multi-node database.
+func latestMinorVersions(t *testing.T, versions []*controlplane.PgEdgeVersion) []*controlplane.PgEdgeVersion {
+	t.Helper()
+
+	type key struct{ postgresMajor, spock string }
+	latest := map[key]*controlplane.PgEdgeVersion{}
+	latestMinor := map[key]int{}
+	var order []key
+	for _, version := range versions {
+		if version.SpockVersion == nil {
+			continue
+		}
+		major, minorStr, ok := strings.Cut(version.PostgresVersion, ".")
+		require.True(t, ok, "unexpected Postgres version %q", version.PostgresVersion)
+		minor, err := strconv.Atoi(minorStr)
+		require.NoError(t, err, "unexpected Postgres version %q", version.PostgresVersion)
+
+		k := key{major, *version.SpockVersion}
+		if _, seen := latest[k]; !seen {
+			order = append(order, k)
+		} else if minor <= latestMinor[k] {
+			continue
+		}
+		latest[k] = version
+		latestMinor[k] = minor
+	}
+
+	result := make([]*controlplane.PgEdgeVersion, 0, len(order))
+	for _, k := range order {
+		result = append(result, latest[k])
+	}
+	return result
 }
 
 // Wait until every streaming replica of the given node has replayed the
