@@ -358,6 +358,26 @@ func validateDatabaseUpdate(old *database.Spec, new *api.DatabaseSpec) error {
 	return errors.Join(errs...)
 }
 
+// validateHostsResponding rejects a spec that uses an unreachable host. The
+// ValidateSpec workflow runs on every host that the spec uses, so it would
+// otherwise wait until it times out for a host that isn't running. A host
+// that has never reported its status is also marked unreachable, e.g. when
+// its first status update failed, so we only reject hosts that have reported
+// their status before and then stopped.
+func validateHostsResponding(hosts []*host.Host) error {
+	var unreachable []string
+	for _, h := range hosts {
+		if h.Status != nil && h.Status.State == host.HostStateUnreachable && !h.Status.UpdatedAt.IsZero() {
+			unreachable = append(unreachable, h.ID)
+		}
+	}
+	if len(unreachable) == 0 {
+		return nil
+	}
+	slices.Sort(unreachable)
+	return fmt.Errorf("unable to validate the database spec on unreachable hosts: %s. check that the Control Plane server is running on each of them", strings.Join(unreachable, ", "))
+}
+
 // validatePrimaryNotRemoved rejects updates that remove a node's current
 // primary instance while keeping the node. Patroni does not switch over when
 // the primary is removed, so the node would be unavailable for writes until a
