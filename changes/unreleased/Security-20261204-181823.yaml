@@ -1,0 +1,3 @@
+kind: Security
+body: The Control Plane now requires TLS 1.3 for its connections to Postgres. Previously, it also accepted TLS 1.2. Database specs can no longer set `ssl_max_protocol_version` below `TLSv1.3`. If any of your database specs set it below `TLSv1.3`, remove it before upgrading. Otherwise, the Control Plane can't connect to those databases after the upgrade, so it can't update or delete them.
+time: 2026-12-04T18:18:23.000000+00:00
