@@ -128,6 +128,36 @@ commands:
             # literal $ instead of silently dropping a lone trailing $.
             echo "export E2E_RUN='^(${TEST_NAMES})\$\$'" >> "$BASH_ENV"
             echo "Running tests: ${TEST_NAMES}"
+  add_subtest_timings:
+    steps:
+      - run:
+          # Go doesn't count parallel subtests in their parent test's time,
+          # so select_e2e_tests would treat a test like
+          # TestCreateDbWithVersions as free. Set each test's time to the sum
+          # of its direct subtests' times when that's larger.
+          name: Add subtest times to their parent tests
+          when: always
+          command: |
+            [ -f test-e2e-results.xml ] || exit 0
+            python3 -c '
+            import sys
+            import xml.etree.ElementTree as ET
+
+            path = sys.argv[1]
+            tree = ET.parse(path)
+            for suite in tree.getroot().iter("testsuite"):
+                cases = suite.findall("testcase")
+                sums = {}
+                for case in cases:
+                    parent, sep, rest = case.get("name", "").partition("/")
+                    if sep and "/" not in rest:
+                        sums[parent] = sums.get(parent, 0.0) + float(case.get("time") or 0)
+                for case in cases:
+                    total = sums.get(case.get("name"), 0.0)
+                    if total > float(case.get("time") or 0):
+                        case.set("time", f"{total:.6f}")
+            tree.write(path, encoding="UTF-8", xml_declaration=True)
+            ' test-e2e-results.xml
 jobs:
   # basic_check: unit tests + lint + license check (make ci)
   basic_check:
@@ -181,6 +211,7 @@ jobs:
           name: Ensure Docker Compose is stopped
           command: make ci-compose-down
           when: always
+      - add_subtest_timings
       - store_test_results:
           path: .
   test_e2e_spock6:
@@ -266,6 +297,7 @@ jobs:
           name: Tear down cluster
           command: make ci-systemd-down SYSTEMD_OS=<< parameters.systemd_os >>
           when: always
+      - add_subtest_timings
       - store_test_results:
           path: .
   release:
