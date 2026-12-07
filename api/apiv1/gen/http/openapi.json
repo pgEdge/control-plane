@@ -4617,7 +4617,7 @@
               "db_owner": false,
               "password": "secret",
               "roles": [
-                "pgedge_superuser"
+                "pg_read_all_data"
               ],
               "username": "admin"
             },
@@ -4630,7 +4630,7 @@
               "db_owner": false,
               "password": "secret",
               "roles": [
-                "pgedge_superuser"
+                "pg_read_all_data"
               ],
               "username": "admin"
             },
@@ -4643,7 +4643,7 @@
               "db_owner": false,
               "password": "secret",
               "roles": [
-                "pgedge_superuser"
+                "pg_read_all_data"
               ],
               "username": "admin"
             }
@@ -5514,7 +5514,7 @@
             "db_owner": false,
             "password": "secret",
             "roles": [
-              "pgedge_superuser"
+              "pg_read_all_data"
             ],
             "username": "admin"
           },
@@ -5527,7 +5527,7 @@
             "db_owner": false,
             "password": "secret",
             "roles": [
-              "pgedge_superuser"
+              "pg_read_all_data"
             ],
             "username": "admin"
           },
@@ -5540,7 +5540,7 @@
             "db_owner": false,
             "password": "secret",
             "roles": [
-              "pgedge_superuser"
+              "pg_read_all_data"
             ],
             "username": "admin"
           }
@@ -6600,7 +6600,7 @@
           },
           "description": "The roles to assign to this database user.",
           "example": [
-            "pgedge_superuser"
+            "pg_read_all_data"
           ],
           "maxItems": 16
         },
@@ -6620,7 +6620,7 @@
         "db_owner": false,
         "password": "secret",
         "roles": [
-          "pgedge_superuser"
+          "pg_read_all_data"
         ],
         "username": "admin"
       },

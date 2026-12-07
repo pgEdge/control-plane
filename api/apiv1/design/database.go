@@ -134,7 +134,7 @@ var DatabaseUserSpec = g.Type("DatabaseUserSpec", func() {
 		g.MaxLength(16)
 		g.Example([]string{"application"})
 		g.Example([]string{"application_read_only"})
-		g.Example([]string{"pgedge_superuser"})
+		g.Example([]string{"pg_read_all_data"})
 		g.Meta("struct:tag:json", "roles,omitempty")
 	})
 

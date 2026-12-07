@@ -145,7 +145,7 @@ func (p *PostgresDatabaseResource) Create(ctx context.Context, rc *resource.Cont
 		}
 	}
 
-	if err := p.updateUserPrivileges(ctx, rc, primary); err != nil {
+	if err := p.updateOwner(ctx, rc, primary); err != nil {
 		return err
 	}
 
@@ -312,7 +312,11 @@ func (p *PostgresDatabaseResource) renameDB(ctx context.Context, rc *resource.Co
 	return nil
 }
 
-func (p *PostgresDatabaseResource) updateUserPrivileges(ctx context.Context, rc *resource.Context, primary *InstanceResource) error {
+func (p *PostgresDatabaseResource) updateOwner(ctx context.Context, rc *resource.Context, primary *InstanceResource) error {
+	if p.Owner == "" {
+		return nil
+	}
+
 	conn, err := primary.Connection(ctx, rc, p.DatabaseName)
 	if err != nil {
 		return fmt.Errorf("failed to connect to instance: %w", err)
@@ -325,23 +329,9 @@ func (p *PostgresDatabaseResource) updateUserPrivileges(ctx context.Context, rc 
 	}
 	defer tx.Rollback(ctx)
 
-	if p.Owner != "" {
-		err = postgres.AlterOwner(p.DatabaseName, p.Owner).Exec(ctx, tx)
-		if err != nil {
-			return fmt.Errorf("failed to set database owner to '%s': %w", p.Owner, err)
-		}
-	}
-
-	var extraSchemas []string
-	if primary.Spec.UsesSpock() {
-		extraSchemas = append(extraSchemas, "spock")
-	}
-	err = postgres.GrantBuiltinRolePrivileges(postgres.BuiltinRolePrivilegeOptions{
-		DBName:       p.DatabaseName,
-		ExtraSchemas: extraSchemas,
-	}).Exec(ctx, tx)
+	err = postgres.AlterOwner(p.DatabaseName, p.Owner).Exec(ctx, tx)
 	if err != nil {
-		return fmt.Errorf("failed to grant privileges to built-in roles: %w", err)
+		return fmt.Errorf("failed to set database owner to '%s': %w", p.Owner, err)
 	}
 
 	if err := tx.Commit(ctx); err != nil {

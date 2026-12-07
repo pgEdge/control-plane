@@ -1,0 +1,3 @@
+kind: Removed
+body: The Control Plane no longer creates the `pgedge_superuser` role in new databases. Existing databases that already have this role are not affected.
+time: 2026-12-07T00:00:00.000000+00:00

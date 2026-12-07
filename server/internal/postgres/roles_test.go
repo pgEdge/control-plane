@@ -47,7 +47,7 @@ func TestCreateUserRole(t *testing.T) {
 				Name:       "admin",
 				Password:   "password",
 				Attributes: []string{"LOGIN", "CREATEDB", "CREATEROLE"},
-				Roles:      []string{"pgedge_superuser"},
+				Roles:      []string{"pg_monitor"},
 			},
 			expected: postgres.Statements{
 				postgres.ConditionalStatement{
@@ -63,7 +63,7 @@ func TestCreateUserRole(t *testing.T) {
 				postgres.Statement{SQL: `ALTER ROLE "admin" WITH LOGIN;`},
 				postgres.Statement{SQL: `ALTER ROLE "admin" WITH CREATEDB;`},
 				postgres.Statement{SQL: `ALTER ROLE "admin" WITH CREATEROLE;`},
-				postgres.Statement{SQL: `GRANT "pgedge_superuser" TO "admin" WITH INHERIT TRUE;`},
+				postgres.Statement{SQL: `GRANT "pg_monitor" TO "admin" WITH INHERIT TRUE;`},
 			},
 		},
 		{
@@ -114,13 +114,6 @@ func TestCreateUserRole(t *testing.T) {
 				postgres.Statement{SQL: `GRANT "pg_read_all_settings" TO "app" WITH INHERIT TRUE;`},
 				postgres.Statement{SQL: `GRANT "pg_read_all_stats" TO "app" WITH INHERIT TRUE;`},
 			},
-		},
-		{
-			name: "role conflict",
-			opts: postgres.UserRoleOptions{
-				Name: "pgedge_superuser",
-			},
-			expectedErr: `conflicts with a builtin role`,
 		},
 		{
 			name: "rejects SQL injection via attribute",
