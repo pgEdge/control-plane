@@ -3305,7 +3305,7 @@ definitions:
             db_owner: false
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
           - attributes:
               - LOGIN
@@ -3314,7 +3314,7 @@ definitions:
             db_owner: false
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
           - attributes:
               - LOGIN
@@ -3323,7 +3323,7 @@ definitions:
             db_owner: false
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
         maxItems: 16
       locale:
@@ -3947,7 +3947,7 @@ definitions:
           db_owner: false
           password: secret
           roles:
-            - pgedge_superuser
+            - pg_read_all_data
           username: admin
         - attributes:
             - LOGIN
@@ -3956,7 +3956,7 @@ definitions:
           db_owner: false
           password: secret
           roles:
-            - pgedge_superuser
+            - pg_read_all_data
           username: admin
         - attributes:
             - LOGIN
@@ -3965,7 +3965,7 @@ definitions:
           db_owner: false
           password: secret
           roles:
-            - pgedge_superuser
+            - pg_read_all_data
           username: admin
       locale:
         encoding: UTF8
@@ -4710,7 +4710,7 @@ definitions:
           example: Molestiae neque.
         description: The roles to assign to this database user.
         example:
-          - pgedge_superuser
+          - pg_read_all_data
         maxItems: 16
       username:
         type: string
@@ -4725,7 +4725,7 @@ definitions:
       db_owner: false
       password: secret
       roles:
-        - pgedge_superuser
+        - pg_read_all_data
       username: admin
     required:
       - username

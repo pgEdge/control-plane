@@ -547,16 +547,6 @@ func (r *InstanceResource) createRolesFromDump(ctx context.Context, dump *DumpRo
 }
 
 func (r *InstanceResource) createRolesFromSpec(ctx context.Context, tx pgx.Tx) error {
-	roleStatements, err := postgres.CreateBuiltInRoles(postgres.BuiltinRoleOptions{
-		PGVersion: r.Spec.PgEdgeVersion.PostgresVersion.String(),
-	})
-	if err != nil {
-		return fmt.Errorf("failed to generate built-in role statements: %w", err)
-	}
-	if err := roleStatements.Exec(ctx, tx); err != nil {
-		return fmt.Errorf("failed to create built-in roles: %w", err)
-	}
-
 	for _, user := range r.Spec.DatabaseUsers {
 		statement, err := postgres.CreateUserRole(postgres.UserRoleOptions{
 			Name:       user.Username,

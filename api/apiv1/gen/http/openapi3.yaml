@@ -8668,7 +8668,7 @@ components:
               db_owner: false
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
             - attributes:
                 - LOGIN
@@ -8677,7 +8677,7 @@ components:
               db_owner: false
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
             - attributes:
                 - LOGIN
@@ -8686,7 +8686,7 @@ components:
               db_owner: false
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
           maxItems: 16
         locale:
@@ -9231,7 +9231,7 @@ components:
             db_owner: false
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
           - attributes:
               - LOGIN
@@ -9240,7 +9240,7 @@ components:
             db_owner: false
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
           - attributes:
               - LOGIN
@@ -9249,7 +9249,7 @@ components:
             db_owner: false
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
         locale:
           encoding: UTF8
@@ -9823,7 +9823,7 @@ components:
               db_owner: true
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
             - attributes:
                 - LOGIN
@@ -9832,7 +9832,7 @@ components:
               db_owner: true
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
             - attributes:
                 - LOGIN
@@ -9841,7 +9841,7 @@ components:
               db_owner: true
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
           maxItems: 16
         locale:
@@ -10299,7 +10299,7 @@ components:
             db_owner: true
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
           - attributes:
               - LOGIN
@@ -10308,7 +10308,7 @@ components:
             db_owner: true
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
           - attributes:
               - LOGIN
@@ -10317,7 +10317,7 @@ components:
             db_owner: true
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
         locale:
           encoding: UTF8
@@ -10980,7 +10980,7 @@ components:
               db_owner: false
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
             - attributes:
                 - LOGIN
@@ -10989,7 +10989,7 @@ components:
               db_owner: false
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
             - attributes:
                 - LOGIN
@@ -10998,7 +10998,7 @@ components:
               db_owner: false
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
           maxItems: 16
         locale:
@@ -11597,7 +11597,7 @@ components:
             db_owner: false
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
           - attributes:
               - LOGIN
@@ -11606,7 +11606,7 @@ components:
             db_owner: false
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
           - attributes:
               - LOGIN
@@ -11615,7 +11615,7 @@ components:
             db_owner: false
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
         locale:
           encoding: UTF8
@@ -12195,7 +12195,7 @@ components:
               db_owner: false
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
             - attributes:
                 - LOGIN
@@ -12204,7 +12204,7 @@ components:
               db_owner: false
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
             - attributes:
                 - LOGIN
@@ -12213,7 +12213,7 @@ components:
               db_owner: false
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
           maxItems: 16
         locale:
@@ -12888,7 +12888,7 @@ components:
             db_owner: false
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
           - attributes:
               - LOGIN
@@ -12897,7 +12897,7 @@ components:
             db_owner: false
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
           - attributes:
               - LOGIN
@@ -12906,7 +12906,7 @@ components:
             db_owner: false
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
         locale:
           encoding: UTF8
@@ -13613,7 +13613,7 @@ components:
               db_owner: true
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
             - attributes:
                 - LOGIN
@@ -13622,7 +13622,7 @@ components:
               db_owner: true
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
             - attributes:
                 - LOGIN
@@ -13631,7 +13631,7 @@ components:
               db_owner: true
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
           maxItems: 16
         locale:
@@ -14237,7 +14237,7 @@ components:
             db_owner: true
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
           - attributes:
               - LOGIN
@@ -14246,7 +14246,7 @@ components:
             db_owner: true
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
           - attributes:
               - LOGIN
@@ -14255,7 +14255,7 @@ components:
             db_owner: true
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
         locale:
           encoding: UTF8
@@ -14873,7 +14873,7 @@ components:
               db_owner: false
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
             - attributes:
                 - LOGIN
@@ -14882,7 +14882,7 @@ components:
               db_owner: false
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
             - attributes:
                 - LOGIN
@@ -14891,7 +14891,7 @@ components:
               db_owner: false
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
           maxItems: 16
         locale:
@@ -15490,7 +15490,7 @@ components:
             db_owner: false
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
           - attributes:
               - LOGIN
@@ -15499,7 +15499,7 @@ components:
             db_owner: false
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
           - attributes:
               - LOGIN
@@ -15508,7 +15508,7 @@ components:
             db_owner: false
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
         locale:
           encoding: UTF8
@@ -16113,7 +16113,7 @@ components:
               db_owner: false
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
             - attributes:
                 - LOGIN
@@ -16122,7 +16122,7 @@ components:
               db_owner: false
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
             - attributes:
                 - LOGIN
@@ -16131,7 +16131,7 @@ components:
               db_owner: false
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
           maxItems: 16
         locale:
@@ -16806,7 +16806,7 @@ components:
             db_owner: false
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
           - attributes:
               - LOGIN
@@ -16815,7 +16815,7 @@ components:
             db_owner: false
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
           - attributes:
               - LOGIN
@@ -16824,7 +16824,7 @@ components:
             db_owner: false
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
         locale:
           encoding: UTF8
@@ -17531,7 +17531,7 @@ components:
               db_owner: false
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
             - attributes:
                 - LOGIN
@@ -17540,7 +17540,7 @@ components:
               db_owner: false
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
             - attributes:
                 - LOGIN
@@ -17549,7 +17549,7 @@ components:
               db_owner: false
               password: secret
               roles:
-                - pgedge_superuser
+                - pg_read_all_data
               username: admin
           maxItems: 16
         locale:
@@ -18021,7 +18021,7 @@ components:
             db_owner: false
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
           - attributes:
               - LOGIN
@@ -18030,7 +18030,7 @@ components:
             db_owner: false
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
           - attributes:
               - LOGIN
@@ -18039,7 +18039,7 @@ components:
             db_owner: false
             password: secret
             roles:
-              - pgedge_superuser
+              - pg_read_all_data
             username: admin
         locale:
           encoding: UTF8
@@ -18843,7 +18843,7 @@ components:
             example: Dolorem sapiente placeat illo dolore totam accusamus.
           description: The roles to assign to this database user.
           example:
-            - pgedge_superuser
+            - pg_read_all_data
           maxItems: 16
         username:
           type: string
@@ -18858,7 +18858,7 @@ components:
         db_owner: false
         password: secret
         roles:
-          - pgedge_superuser
+          - pg_read_all_data
         username: admin
       required:
         - username
