@@ -1,0 +1,3 @@
+kind: Added
+body: Databases on Postgres 18 and later now offer hybrid post-quantum key exchange (`X25519MLKEM768`) on TLS connections, with `X25519` and `prime256v1` as fallbacks for clients that don't support it. It's only offered when the Postgres image or host uses OpenSSL 3.5 or later, which the Control Plane checks. Existing databases get it the next time you update them. To change the groups, for example to drop the fallbacks, set `postgresql_conf.ssl_groups` in your database spec. The Control Plane rejects `ssl_groups` values that include an ML-KEM group where Postgres or its OpenSSL can't use it, since Postgres would fail to start.
+time: 2026-12-08T15:09:55.000000+00:00

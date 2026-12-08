@@ -13,6 +13,125 @@ func TestDefaultGUCs(t *testing.T) {
 	assert.Equal(t, "scram-sha-256", postgres.DefaultGUCs(nil, nil)["password_encryption"])
 }
 
+func TestSupportsHybridSSLGroups(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		version        *ds.PgEdgeVersion
+		openSSLVersion *ds.Version
+		expected       bool
+	}{
+		{
+			name:           "postgres 18 with OpenSSL 3.5",
+			version:        ds.MustParsePgEdgeVersion("18.0", ""),
+			openSSLVersion: ds.MustParseVersion("3.5"),
+			expected:       true,
+		},
+		{
+			name:           "postgres 18 with a newer OpenSSL",
+			version:        ds.MustParsePgEdgeVersion("18.7", "5"),
+			openSSLVersion: ds.MustParseVersion("3.5.9"),
+			expected:       true,
+		},
+		{
+			// Postgres 19 keeps ssl_groups, so later majors are supported.
+			name:           "postgres 19",
+			version:        ds.MustParsePgEdgeVersion("19.0", ""),
+			openSSLVersion: ds.MustParseVersion("3.5.9"),
+			expected:       true,
+		},
+		{
+			name:           "postgres 18 with OpenSSL 3.4",
+			version:        ds.MustParsePgEdgeVersion("18.7", ""),
+			openSSLVersion: ds.MustParseVersion("3.4.9"),
+		},
+		{
+			name:    "postgres 18 with an unknown OpenSSL version",
+			version: ds.MustParsePgEdgeVersion("18.7", ""),
+		},
+		{
+			// ssl_groups was added in Postgres 18.
+			name:           "postgres 17",
+			version:        ds.MustParsePgEdgeVersion("17.12", ""),
+			openSSLVersion: ds.MustParseVersion("3.5.9"),
+		},
+		{
+			name:           "nil version",
+			openSSLVersion: ds.MustParseVersion("3.5.9"),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.expected, postgres.SupportsHybridSSLGroups(tc.version, tc.openSSLVersion))
+		})
+	}
+}
+
+func TestValidateSSLGroups(t *testing.T) {
+	pg18 := ds.MustParsePgEdgeVersion("18.7", "")
+	openSSL35 := ds.MustParseVersion("3.5.9")
+	for _, tc := range []struct {
+		name           string
+		conf           map[string]any
+		version        *ds.PgEdgeVersion
+		openSSLVersion *ds.Version
+		expected       string
+	}{
+		{
+			name:           "no ssl_groups",
+			conf:           map[string]any{"work_mem": "4MB"},
+			version:        pg18,
+			openSSLVersion: ds.MustParseVersion("3.0.13"),
+		},
+		{
+			name:           "classical groups only",
+			conf:           map[string]any{"ssl_groups": "X25519:prime256v1"},
+			version:        pg18,
+			openSSLVersion: ds.MustParseVersion("3.0.13"),
+		},
+		{
+			name:           "ML-KEM group with OpenSSL 3.5",
+			conf:           map[string]any{"ssl_groups": "X25519MLKEM768"},
+			version:        pg18,
+			openSSLVersion: openSSL35,
+		},
+		{
+			name:           "ML-KEM group with OpenSSL 3.0",
+			conf:           map[string]any{"ssl_groups": "X25519MLKEM768:X25519"},
+			version:        pg18,
+			openSSLVersion: ds.MustParseVersion("3.0.13"),
+			expected:       "ssl_groups includes an ML-KEM group, which needs Postgres 18 or later with OpenSSL 3.5 or later, but this instance uses OpenSSL 3.0.13",
+		},
+		{
+			name:     "ML-KEM group with an unknown OpenSSL version",
+			conf:     map[string]any{"ssl_groups": "X25519MLKEM768"},
+			version:  pg18,
+			expected: "but this instance's OpenSSL version is unknown",
+		},
+		{
+			// No OpenSSL version helps, so the Postgres version is reported.
+			name:     "ML-KEM group with Postgres 17",
+			conf:     map[string]any{"ssl_groups": "X25519MLKEM768"},
+			version:  ds.MustParsePgEdgeVersion("17.12", ""),
+			expected: "but this instance uses Postgres 17.12",
+		},
+		{
+			name:           "other ML-KEM group, name, case and spelling",
+			conf:           map[string]any{" SSL_Groups ": "?secp384r1mlkem1024:X25519"},
+			version:        pg18,
+			openSSLVersion: ds.MustParseVersion("3.4.0"),
+			expected:       "but this instance uses OpenSSL 3.4.0",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := postgres.ValidateSSLGroups(tc.conf, tc.version, tc.openSSLVersion)
+			if tc.expected == "" {
+				assert.NoError(t, err)
+			} else {
+				assert.ErrorContains(t, err, tc.expected)
+			}
+		})
+	}
+}
+
 func TestNeedsOutputPluginLibraries(t *testing.T) {
 	for _, tc := range []struct {
 		name     string

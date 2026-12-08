@@ -216,3 +216,78 @@ func TestValidateInstanceSpecs_ImageValidation(t *testing.T) {
 		assert.Contains(t, results[0].Errors[0], "5")
 	})
 }
+
+func TestValidateInstanceSpecs_SSLGroups(t *testing.T) {
+	o := &Orchestrator{
+		versions: newTestVersions(t, config.Config{
+			DockerSwarm: config.DockerSwarm{
+				ImageRepositoryHost: "ghcr.io/pgedge",
+			},
+		}),
+	}
+	ctx := context.Background()
+	mlkem := map[string]any{"ssl_groups": "X25519MLKEM768"}
+
+	manifestSpec := &database.InstanceSpec{
+		NodeName:       "n1",
+		HostID:         "host-1",
+		PgEdgeVersion:  ds.MustParsePgEdgeVersion("18.7", "5"),
+		PostgreSQLConf: mlkem,
+	}
+	manifestImage, err := o.instanceImage(manifestSpec)
+	require.NoError(t, err)
+
+	t.Run("ML-KEM group with an image that has OpenSSL 3.5", func(t *testing.T) {
+		o.openSSLVersions = map[string]*ds.Version{manifestImage: ds.MustParseVersion("3.5.1")}
+		results, err := o.ValidateInstanceSpecs(ctx, []*database.InstanceSpecChange{{Current: manifestSpec}})
+		require.NoError(t, err)
+		assert.Empty(t, results)
+	})
+
+	t.Run("ML-KEM group with an image that has OpenSSL 3.2", func(t *testing.T) {
+		o.openSSLVersions = map[string]*ds.Version{manifestImage: ds.MustParseVersion("3.2.2")}
+		results, err := o.ValidateInstanceSpecs(ctx, []*database.InstanceSpecChange{{Current: manifestSpec}})
+		require.NoError(t, err)
+		require.Len(t, results, 1)
+		assert.False(t, results[0].Valid)
+		assert.Contains(t, results[0].Errors[0], "this instance uses OpenSSL 3.2.2")
+	})
+
+	t.Run("ML-KEM group with an image whose OpenSSL version is unknown", func(t *testing.T) {
+		changes := []*database.InstanceSpecChange{
+			{Current: &database.InstanceSpec{
+				NodeName:       "n1",
+				HostID:         "host-1",
+				PgEdgeVersion:  ds.MustParsePgEdgeVersion("18.7", "5"),
+				PostgreSQLConf: mlkem,
+				OrchestratorOpts: &database.OrchestratorOpts{
+					Swarm: &database.SwarmOpts{Image: "example.com/my-postgres:dev"},
+				},
+			}},
+		}
+		results, err := o.ValidateInstanceSpecs(ctx, changes)
+		require.NoError(t, err)
+		require.Len(t, results, 1)
+		assert.False(t, results[0].Valid)
+		assert.Equal(t, "n1", results[0].NodeName)
+		assert.Equal(t, "host-1", results[0].HostID)
+		require.Len(t, results[0].Errors, 1)
+		assert.Contains(t, results[0].Errors[0], "this instance's OpenSSL version is unknown")
+	})
+
+	t.Run("ML-KEM group with Postgres 17", func(t *testing.T) {
+		changes := []*database.InstanceSpecChange{
+			{Current: &database.InstanceSpec{
+				NodeName:       "n1",
+				HostID:         "host-1",
+				PgEdgeVersion:  ds.MustParsePgEdgeVersion("17.9", "5"),
+				PostgreSQLConf: mlkem,
+			}},
+		}
+		results, err := o.ValidateInstanceSpecs(ctx, changes)
+		require.NoError(t, err)
+		require.Len(t, results, 1)
+		assert.False(t, results[0].Valid)
+		assert.Contains(t, results[0].Errors[0], "this instance uses Postgres 17.9")
+	})
+}

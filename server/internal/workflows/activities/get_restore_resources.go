@@ -48,14 +48,14 @@ func (a *Activities) GetRestoreResources(ctx context.Context, input *GetRestoreR
 		return nil, fmt.Errorf("failed to reconcile instance spec: %w", err)
 	}
 
-	resources, err := a.Orchestrator.GenerateInstanceResources(spec, nil)
+	resources, err := a.Orchestrator.GenerateInstanceResources(ctx, spec, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate instance resources: %w", err)
 	}
 
 	restoreSpec := spec.Clone()
 	restoreSpec.RestoreConfig = input.RestoreConfig
-	restoreResources, err := a.Orchestrator.GenerateInstanceRestoreResources(restoreSpec, input.TaskID)
+	restoreResources, err := a.Orchestrator.GenerateInstanceRestoreResources(ctx, restoreSpec, input.TaskID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate restore resources: %w", err)
 	}

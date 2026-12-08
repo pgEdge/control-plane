@@ -715,6 +715,177 @@ func TestInstalledVersionsProbeSpockWithoutLibrary(t *testing.T) {
 	assert.Equal(t, withoutSpock, actual)
 }
 
+// commandLineExec returns an ExecCommand that answers each command line, e.g.
+// "ldd /usr/pgsql-18/bin/postgres", with the given output. Any other command
+// line fails the test.
+func commandLineExec(t testing.TB, outputs map[string]mockPgConfigOutput) systemd.ExecCommand {
+	t.Helper()
+
+	return func(_ context.Context, stdout, stderr io.Writer, name string, args ...string) error {
+		line := strings.Join(append([]string{name}, args...), " ")
+		output, ok := outputs[line]
+		require.True(t, ok, "unexpected command: %s", line)
+
+		_, err := io.WriteString(stdout, output.stdout)
+		require.NoError(t, err)
+		_, err = io.WriteString(stderr, output.stderr)
+		require.NoError(t, err)
+		return output.err
+	}
+}
+
+func TestInstalledVersionsProbeOpenSSLVersion(t *testing.T) {
+	const (
+		rhelPg18Bin   = "/usr/pgsql-18/bin"
+		debianPg18Bin = "/usr/lib/postgresql/18/bin"
+		rhelLdd       = "\tlinux-vdso.so.1 (0x0000ffff8c5f0000)\n" +
+			"\tlibssl.so.3 => /lib64/libssl.so.3 (0x0000ffff8c3e0000)\n" +
+			"\tlibc.so.6 => /lib64/libc.so.6 (0x0000ffff8c1e0000)\n"
+	)
+	rhelFs := testFs(map[string]string{
+		rhelPg18Bin + "/pg_config":     "",
+		rhelPg18Bin + "/postgres":      "",
+		"/usr/pgsql-18/lib/plpgsql.so": "",
+	})
+	debianFs := testFs(map[string]string{
+		debianPg18Bin + "/pg_config":            "",
+		debianPg18Bin + "/postgres":             "",
+		"/usr/lib/postgresql/18/lib/plpgsql.so": "",
+	})
+	// resolve returns an EvalSymlinks that resolves only the given links.
+	resolve := func(links map[string]string) func(string) (string, error) {
+		return func(path string) (string, error) {
+			if target, ok := links[path]; ok {
+				return target, nil
+			}
+			return path, nil
+		}
+	}
+
+	for _, tc := range []struct {
+		name     string
+		fs       func() afero.Fs
+		osFamily config.OSFamily
+		outputs  map[string]mockPgConfigOutput
+		links    map[string]string
+		pgMajor  string
+		expected *ds.Version
+		warning  string
+	}{
+		{
+			name:     "rhel",
+			fs:       rhelFs,
+			osFamily: config.OSFamilyRedHat,
+			outputs: map[string]mockPgConfigOutput{
+				rhelPg18Bin + "/pg_config":                                    {stdout: testRHELPg18ConfigOut},
+				"ldd " + rhelPg18Bin + "/postgres":                            {stdout: rhelLdd},
+				"rpm -qf --queryformat %{VERSION} /usr/lib64/libssl.so.3.5.1": {stdout: "3.5.1"},
+			},
+			links:    map[string]string{"/lib64/libssl.so.3": "/usr/lib64/libssl.so.3.5.1"},
+			pgMajor:  "18",
+			expected: ds.MustParseVersion("3.5.1"),
+		},
+		{
+			// The library is recorded under /usr/lib, but ldd reports /lib.
+			name:     "debian with merged /usr",
+			fs:       debianFs,
+			osFamily: config.OSFamilyDebian,
+			outputs: map[string]mockPgConfigOutput{
+				debianPg18Bin + "/pg_config":         {stdout: testDebianPg18ConfigOut},
+				"ldd " + debianPg18Bin + "/postgres": {stdout: "\tlibssl.so.3 => /lib/aarch64-linux-gnu/libssl.so.3 (0x0000ffff8c3e0000)\n"},
+				"dpkg-query -S /lib/aarch64-linux-gnu/libssl.so.3": {
+					stderr: "dpkg-query: no path found matching pattern /lib/aarch64-linux-gnu/libssl.so.3",
+					err:    errors.New("exit status 1"),
+				},
+				"dpkg-query -S /usr/lib/aarch64-linux-gnu/libssl.so.3":       {stdout: "libssl3t64:arm64: /usr/lib/aarch64-linux-gnu/libssl.so.3\n"},
+				"dpkg-query --show --showformat ${Version} libssl3t64:arm64": {stdout: "3.5.1-1~deb13u1"},
+			},
+			pgMajor:  "18",
+			expected: ds.MustParseVersion("3.5.1"),
+		},
+		{
+			name:     "debian without a retry",
+			fs:       debianFs,
+			osFamily: config.OSFamilyDebian,
+			outputs: map[string]mockPgConfigOutput{
+				debianPg18Bin + "/pg_config":                                 {stdout: testDebianPg18ConfigOut},
+				"ldd " + debianPg18Bin + "/postgres":                         {stdout: "\tlibssl.so.3 => /usr/lib/x86_64-linux-gnu/libssl.so.3 (0x00007f0e8c3e0000)\n"},
+				"dpkg-query -S /usr/lib/x86_64-linux-gnu/libssl.so.3":        {stdout: "libssl3t64:amd64: /usr/lib/x86_64-linux-gnu/libssl.so.3\n"},
+				"dpkg-query --show --showformat ${Version} libssl3t64:amd64": {stdout: "3.0.13-0ubuntu3.4"},
+			},
+			pgMajor:  "18",
+			expected: ds.MustParseVersion("3.0.13"),
+		},
+		{
+			// Postgres 17 doesn't have ssl_groups, so it isn't checked.
+			name: "postgres 17",
+			fs: testFs(map[string]string{
+				"/usr/pgsql-17/bin/pg_config":  "",
+				"/usr/pgsql-17/bin/postgres":   "",
+				"/usr/pgsql-17/lib/plpgsql.so": "",
+			}),
+			osFamily: config.OSFamilyRedHat,
+			outputs: map[string]mockPgConfigOutput{
+				"/usr/pgsql-17/bin/pg_config": {stdout: testRHELPg17ConfigOut},
+			},
+			pgMajor: "17",
+		},
+		{
+			name:     "libssl not linked",
+			fs:       rhelFs,
+			osFamily: config.OSFamilyRedHat,
+			outputs: map[string]mockPgConfigOutput{
+				rhelPg18Bin + "/pg_config":         {stdout: testRHELPg18ConfigOut},
+				"ldd " + rhelPg18Bin + "/postgres": {stdout: "\tlibc.so.6 => /lib64/libc.so.6 (0x0000ffff8c1e0000)\n"},
+			},
+			pgMajor: "18",
+			warning: "failed to get the openssl version for postgres 18: libssl not found in ldd output",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			probe, err := systemd.NewInstalledVersionsProbe(
+				commandLineExec(t, tc.outputs),
+				tc.fs(),
+				config.SystemD{OSFamily: tc.osFamily},
+			)
+			require.NoError(t, err)
+			probe.EvalSymlinks = resolve(tc.links)
+
+			_, err = probe.InstalledPostgresVersions(t.Context())
+			if tc.warning == "" {
+				require.NoError(t, err)
+			} else {
+				assert.ErrorContains(t, err, tc.warning)
+			}
+			assert.Equal(t, tc.expected, probe.OpenSSLVersion(tc.pgMajor))
+		})
+	}
+
+	t.Run("keeps the previous version after a failure", func(t *testing.T) {
+		outputs := map[string]mockPgConfigOutput{
+			rhelPg18Bin + "/pg_config":                            {stdout: testRHELPg18ConfigOut},
+			"ldd " + rhelPg18Bin + "/postgres":                    {stdout: rhelLdd},
+			"rpm -qf --queryformat %{VERSION} /lib64/libssl.so.3": {stdout: "3.5.1"},
+		}
+		probe, err := systemd.NewInstalledVersionsProbe(
+			commandLineExec(t, outputs),
+			rhelFs(),
+			config.SystemD{OSFamily: config.OSFamilyRedHat},
+		)
+		require.NoError(t, err)
+		probe.EvalSymlinks = resolve(nil)
+
+		_, err = probe.InstalledPostgresVersions(t.Context())
+		require.NoError(t, err)
+		assert.Equal(t, ds.MustParseVersion("3.5.1"), probe.OpenSSLVersion("18"))
+
+		outputs["ldd "+rhelPg18Bin+"/postgres"] = mockPgConfigOutput{err: errors.New("exit status 1")}
+		_, err = probe.InstalledPostgresVersions(t.Context())
+		assert.ErrorContains(t, err, "failed to get the openssl version for postgres 18")
+		assert.Equal(t, ds.MustParseVersion("3.5.1"), probe.OpenSSLVersion("18"))
+	})
+}
+
 func TestInstalledServices(t *testing.T) {
 	const postgrestPath = "/usr/bin/postgrest"
 

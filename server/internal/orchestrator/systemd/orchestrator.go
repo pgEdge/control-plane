@@ -176,6 +176,20 @@ func (o *Orchestrator) installedLibraries(version *ds.PgEdgeVersion) []string {
 	return installed.AvailableLibraries
 }
 
+// openSSLVersion returns the version of the OpenSSL library that the given
+// version's Postgres major version uses on this host, from the most recent
+// probe. It returns nil if it's unknown.
+func (o *Orchestrator) openSSLVersion(version *ds.PgEdgeVersion) *ds.Version {
+	if version == nil {
+		return nil
+	}
+	pgMajor, ok := version.PostgresVersion.MajorString()
+	if !ok {
+		return nil
+	}
+	return o.versionsProbe.OpenSSLVersion(pgMajor)
+}
+
 func (o *Orchestrator) PopulateHostStatus(ctx context.Context, h *host.HostStatus) error {
 	// TODO: are there any systemd-specific components to report here?
 	// We could use gosigar to query some system stats like mem or CPU usage
@@ -199,7 +213,7 @@ func (o *Orchestrator) FindUpgrade(_ *ds.PgEdgeVersion, _ string) (*database.Ava
 	return nil, fmt.Errorf("%w: install the target package via your OS package manager before applying an upgrade on systemd-managed databases", database.ErrUpgradeNotAvailable)
 }
 
-func (o *Orchestrator) GenerateInstanceResources(spec *database.InstanceSpec, scripts database.Scripts) (*database.InstanceResources, error) {
+func (o *Orchestrator) GenerateInstanceResources(_ context.Context, spec *database.InstanceSpec, scripts database.Scripts) (*database.InstanceResources, error) {
 	paths, err := o.InstancePaths(spec.PgEdgeVersion.PostgresVersion, spec.InstanceID)
 	if err != nil {
 		return nil, err
@@ -294,6 +308,7 @@ func (o *Orchestrator) GenerateInstanceResources(spec *database.InstanceSpec, sc
 				HostMemoryBytes:        o.memBytes,
 				PatroniPort:            patroniPort,
 				PostgresPort:           postgresPort,
+				OpenSSLVersion:         o.openSSLVersion(spec.PgEdgeVersion),
 				OrchestratorParameters: defaultGUCs(spec.PgEdgeVersion, o.installedLibraries(spec.PgEdgeVersion)),
 				FQDN:                   o.cfg.PeerAddress(),
 				Paths:                  paths,
@@ -415,7 +430,7 @@ func (o *Orchestrator) GenerateInstanceResources(spec *database.InstanceSpec, sc
 	return database.NewInstanceResources(instance, instanceDependencies, dbDependencies, nodeDependents)
 }
 
-func (o *Orchestrator) GenerateInstanceRestoreResources(spec *database.InstanceSpec, taskID uuid.UUID) (*database.InstanceResources, error) {
+func (o *Orchestrator) GenerateInstanceRestoreResources(ctx context.Context, spec *database.InstanceSpec, taskID uuid.UUID) (*database.InstanceResources, error) {
 	if spec.RestoreConfig == nil {
 		return nil, fmt.Errorf("missing restore config for node %s instance %s", spec.NodeName, spec.InstanceID)
 	}
@@ -427,7 +442,7 @@ func (o *Orchestrator) GenerateInstanceRestoreResources(spec *database.InstanceS
 	restoreSpec := *spec
 	restoreSpec.InPlaceRestore = true
 
-	instance, err := o.GenerateInstanceResources(&restoreSpec, nil)
+	instance, err := o.GenerateInstanceResources(ctx, &restoreSpec, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -542,6 +557,10 @@ func (o *Orchestrator) ValidateInstanceSpecs(_ context.Context, changes []*datab
 		if err := validatePort(prevPatroniPort, ch.Current.PatroniPort); err != nil {
 			result.Valid = false
 			result.Errors = append(result.Errors, fmt.Sprintf("patroni port: %v", err))
+		}
+		if err := postgres.ValidateSSLGroups(ch.Current.PostgreSQLConf, ch.Current.PgEdgeVersion, o.openSSLVersion(ch.Current.PgEdgeVersion)); err != nil {
+			result.Valid = false
+			result.Errors = append(result.Errors, err.Error())
 		}
 
 		results = append(results, result)

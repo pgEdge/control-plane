@@ -196,6 +196,34 @@ Updating these fields applies with a Postgres reload, not a restart. The applica
 
     On the Swarm orchestrator, write IP rules against the client's real address. The bridge gateway address is only the source for connections that originate on the host running the instance.
 
+### TLS Key Exchange
+
+On Postgres 18 and later, the Control Plane sets `ssl_groups` to `X25519MLKEM768:X25519:prime256v1`. This offers hybrid post-quantum key exchange (`X25519MLKEM768`) to clients that support it, and falls back to the classical `X25519` and `prime256v1` groups for clients that don't.
+
+Hybrid key exchange needs TLS 1.3 and OpenSSL 3.5 or later, so the Control Plane checks the version of OpenSSL that Postgres uses: in the Postgres image on the Swarm orchestrator, and on the host on the systemd orchestrator. If the version is older than 3.5 or can't be found, the Control Plane leaves `ssl_groups` unset, and Postgres uses its own default.
+
+To change the groups, set `ssl_groups` in `postgresql_conf`. For example, if all of your clients support hybrid key exchange, you can drop the classical fallbacks:
+
+```json
+"postgresql_conf": {
+    "ssl_groups": "X25519MLKEM768"
+}
+```
+
+Clients that don't support `X25519MLKEM768` can't connect with this setting. That includes every client that only supports TLS 1.2, since ML-KEM groups are only available in TLS 1.3. The Control Plane rejects `ssl_groups` values that include an ML-KEM group where Postgres or its OpenSSL can't use it, since Postgres would fail to start.
+
+Hybrid key exchange is only available in TLS 1.3, so you can also require TLS 1.3 for every connection:
+
+```json
+"postgresql_conf": {
+    "ssl_min_protocol_version": "TLSv1.3"
+}
+```
+
+Clients that only support TLS 1.2 can't connect with this setting.
+
+Changes to these settings apply with a Postgres reload, not a restart.
+
 ### Locale and Collation
 
 By default, every database uses the Postgres image's default locale and

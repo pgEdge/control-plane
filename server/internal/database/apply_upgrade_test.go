@@ -35,10 +35,10 @@ func (s *stubOrchestrator) FindUpgrade(cur *ds.PgEdgeVersion, img string) (*data
 	return nil, database.ErrUpgradeNotAvailable
 }
 
-func (s *stubOrchestrator) GenerateInstanceResources(*database.InstanceSpec, database.Scripts) (*database.InstanceResources, error) {
+func (s *stubOrchestrator) GenerateInstanceResources(context.Context, *database.InstanceSpec, database.Scripts) (*database.InstanceResources, error) {
 	return nil, nil
 }
-func (s *stubOrchestrator) GenerateInstanceRestoreResources(*database.InstanceSpec, uuid.UUID) (*database.InstanceResources, error) {
+func (s *stubOrchestrator) GenerateInstanceRestoreResources(context.Context, *database.InstanceSpec, uuid.UUID) (*database.InstanceResources, error) {
 	return nil, nil
 }
 func (s *stubOrchestrator) GenerateServiceInstanceResources(*database.ServiceInstanceSpec) (*database.ServiceInstanceResources, error) {
