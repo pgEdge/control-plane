@@ -578,6 +578,39 @@ func TestValidatePostgreSQLConf(t *testing.T) {
 				`"shared_preload_libraries" must be a string`,
 			},
 		},
+		{
+			name: "valid TLS 1.3 max protocol version",
+			conf: map[string]any{"ssl_max_protocol_version": "TLSv1.3"},
+		},
+		{
+			name: "valid empty max protocol version",
+			conf: map[string]any{"ssl_max_protocol_version": ""},
+		},
+		{
+			name: "invalid TLS 1.2 max protocol version",
+			conf: map[string]any{"ssl_max_protocol_version": "TLSv1.2"},
+			expected: []string{
+				`"ssl_max_protocol_version" must be TLSv1.3 or empty, since the Control Plane requires TLS 1.3 to connect to Postgres`,
+			},
+		},
+		{
+			name: "invalid lower max protocol version in another case",
+			conf: map[string]any{"SSL_Max_Protocol_Version": " tlsv1 "},
+			expected: []string{
+				`"SSL_Max_Protocol_Version" must be TLSv1.3 or empty`,
+			},
+		},
+		{
+			name: "invalid max protocol version with other errors",
+			conf: map[string]any{
+				"ssl_max_protocol_version": "TLSv1.1",
+				"shared_preload_libraries": "snowflake,,spock",
+			},
+			expected: []string{
+				`"ssl_max_protocol_version" must be TLSv1.3 or empty`,
+				`"shared_preload_libraries" has invalid list syntax: empty name`,
+			},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			err := errors.Join(validatePostgreSQLConf(tc.conf, nil)...)

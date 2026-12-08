@@ -683,7 +683,7 @@ $(repo_key_dir):
 	mkdir $(repo_key_dir)
 
 $(repo_key): $(repo_key_dir)
-	openssl genrsa -out $(repo_key) 2048
+	openssl genrsa -out $(repo_key) 3072
 
 $(repo_csr): $(repo_key)
 	openssl req -new -key $(repo_key) -out $(repo_csr) -subj "/CN=$(shell hostname)"
