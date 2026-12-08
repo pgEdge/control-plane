@@ -17,12 +17,16 @@ RUN dnf install -y systemd systemd-sysv sudo && \
     sed -i '1a account    sufficient   pam_rootok.so' /etc/pam.d/sudo && \
     dnf clean all
 
+# The Postgres major version to install. Set this through SYSTEMD_PG_MAJOR in
+# the Makefile.
+ARG PG_MAJOR=18
+
 # Community prerequisites from the PGDG repo.
 RUN dnf install -y --setopt=retries=10 \
       "https://download.postgresql.org/pub/repos/yum/reporpms/EL-9-$(uname -m)/pgdg-redhat-repo-latest.noarch.rpm" && \
     dnf install -y --setopt=retries=10 \
-      postgresql18-server \
-      postgresql18-contrib \
+      "postgresql${PG_MAJOR}-server" \
+      "postgresql${PG_MAJOR}-contrib" \
       pgbackrest \
       patroni \
       patroni-etcd && \

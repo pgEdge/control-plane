@@ -15,7 +15,9 @@ name: cp-systemd-rocky-9-community
 x-host: &host
   build:
     context: .
-  image: cp-systemd-rocky-9-community
+    args:
+      PG_MAJOR: ${SYSTEMD_PG_MAJOR:-18}
+  image: cp-systemd-rocky-9-community:pg${SYSTEMD_PG_MAJOR:-18}
   privileged: true
   cgroup: host
   tmpfs:

@@ -1,6 +1,6 @@
 # Control Plane Version Support
 
-pgEdge Control Plane supports deploying Postgres 16, 17, and 18 with support for managed extensions, including: 
+pgEdge Control Plane supports deploying Postgres 16, 17, 18, and 19 with support for managed extensions, including: 
 
 * Spock 
 * LOLOR

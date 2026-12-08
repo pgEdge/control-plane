@@ -9,12 +9,15 @@ name: cp-systemd-rocky-9
 x-host: &host
   build:
     context: .
+    args:
+      PG_MAJOR: ${SYSTEMD_PG_MAJOR:-18}
+      SPOCK_MAJOR: ${SYSTEMD_SPOCK_MAJOR:-5}
     additional_contexts:
       pgedge-keys: ~/.pgedge
     secrets:
       - repo_client_crt
       - repo_client_key
-  image: cp-systemd-rocky-9
+  image: cp-systemd-rocky-9:pg${SYSTEMD_PG_MAJOR:-18}-spock${SYSTEMD_SPOCK_MAJOR:-5}
   privileged: true
   cgroup: host
   tmpfs:
