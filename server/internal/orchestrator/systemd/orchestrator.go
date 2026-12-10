@@ -558,10 +558,6 @@ func (o *Orchestrator) ValidateInstanceSpecs(_ context.Context, changes []*datab
 			result.Valid = false
 			result.Errors = append(result.Errors, fmt.Sprintf("patroni port: %v", err))
 		}
-		if err := postgres.ValidateSSLGroups(ch.Current.PostgreSQLConf, ch.Current.PgEdgeVersion, o.openSSLVersion(ch.Current.PgEdgeVersion)); err != nil {
-			result.Valid = false
-			result.Errors = append(result.Errors, err.Error())
-		}
 
 		results = append(results, result)
 	}

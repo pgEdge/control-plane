@@ -3,14 +3,15 @@ package swarm
 import (
 	"bytes"
 	"context"
+	"errors"
 	"testing"
+	"time"
 
 	"github.com/docker/docker/pkg/stdcopy"
+	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/pgEdge/control-plane/server/internal/config"
-	"github.com/pgEdge/control-plane/server/internal/database"
 	"github.com/pgEdge/control-plane/server/internal/ds"
 )
 
@@ -62,50 +63,6 @@ func TestImageOpenSSLVersion(t *testing.T) {
 	})
 }
 
-func TestInstanceImage(t *testing.T) {
-	o := &Orchestrator{
-		versions: newTestVersions(t, config.Config{
-			DockerSwarm: config.DockerSwarm{ImageRepositoryHost: "ghcr.io/pgedge"},
-		}),
-	}
-	version := ds.MustParsePgEdgeVersion("18.7", "5")
-	manifested, err := o.versions.GetImages(version)
-	require.NoError(t, err)
-
-	t.Run("manifest image", func(t *testing.T) {
-		spec := &database.InstanceSpec{PgEdgeVersion: version}
-		actual, err := o.instanceImage(spec)
-		require.NoError(t, err)
-		assert.Equal(t, manifested.PgEdgeImage, actual)
-		// Unlike resolveInstanceImages, the spec isn't changed.
-		assert.Nil(t, spec.OrchestratorOpts)
-	})
-
-	t.Run("resolved image", func(t *testing.T) {
-		spec := &database.InstanceSpec{
-			PgEdgeVersion: version,
-			OrchestratorOpts: &database.OrchestratorOpts{Swarm: &database.SwarmOpts{
-				ResolvedImage: "ghcr.io/pgedge/pgedge-postgres:18.6-spock5.0.13-standard-1",
-			}},
-		}
-		actual, err := o.instanceImage(spec)
-		require.NoError(t, err)
-		assert.Equal(t, "ghcr.io/pgedge/pgedge-postgres:18.6-spock5.0.13-standard-1", actual)
-	})
-
-	t.Run("custom image", func(t *testing.T) {
-		spec := &database.InstanceSpec{
-			PgEdgeVersion: version,
-			OrchestratorOpts: &database.OrchestratorOpts{Swarm: &database.SwarmOpts{
-				Image: "example.com/my-postgres:dev",
-			}},
-		}
-		actual, err := o.instanceImage(spec)
-		require.NoError(t, err)
-		assert.Equal(t, "example.com/my-postgres:dev", actual)
-	})
-}
-
 func TestDemuxContainerLogs(t *testing.T) {
 	// Write the logs the way Docker multiplexes them for a container without
 	// a TTY.
@@ -118,4 +75,64 @@ func TestDemuxContainerLogs(t *testing.T) {
 	stdout, err := demuxContainerLogs(&logs)
 	require.NoError(t, err)
 	assert.Equal(t, "3.5.9", stdout)
+}
+
+func TestImageOpenSSLVersionDetection(t *testing.T) {
+	t.Run("cached images are served while another image is detected", func(t *testing.T) {
+		started := make(chan struct{})
+		release := make(chan struct{})
+		o := &Orchestrator{
+			logger:          zerolog.Nop(),
+			openSSLVersions: map[string]*ds.Version{"cached:1": ds.MustParseVersion("3.5.9")},
+			detectImageOpenSSL: func(context.Context, string) (string, error) {
+				close(started)
+				<-release
+				return "3.5.1", nil
+			},
+		}
+
+		detected := make(chan *ds.Version)
+		go func() { detected <- o.imageOpenSSLVersion(context.Background(), "new:1") }()
+		<-started
+
+		cached := make(chan *ds.Version)
+		go func() { cached <- o.imageOpenSSLVersion(context.Background(), "cached:1") }()
+		select {
+		case version := <-cached:
+			assert.Equal(t, ds.MustParseVersion("3.5.9"), version)
+		case <-time.After(5 * time.Second):
+			t.Fatal("the cached image waited for another image's detection")
+		}
+
+		close(release)
+		assert.Equal(t, ds.MustParseVersion("3.5.1"), <-detected)
+	})
+
+	t.Run("detected versions are cached", func(t *testing.T) {
+		calls := 0
+		o := &Orchestrator{
+			logger: zerolog.Nop(),
+			detectImageOpenSSL: func(context.Context, string) (string, error) {
+				calls++
+				return "3.5.1\n", nil
+			},
+		}
+		assert.Equal(t, ds.MustParseVersion("3.5.1"), o.imageOpenSSLVersion(context.Background(), "new:1"))
+		assert.Equal(t, ds.MustParseVersion("3.5.1"), o.imageOpenSSLVersion(context.Background(), "new:1"))
+		assert.Equal(t, 1, calls)
+	})
+
+	t.Run("failures aren't cached", func(t *testing.T) {
+		calls := 0
+		o := &Orchestrator{
+			logger: zerolog.Nop(),
+			detectImageOpenSSL: func(context.Context, string) (string, error) {
+				calls++
+				return "", errors.New("container exited with status code 127")
+			},
+		}
+		assert.Nil(t, o.imageOpenSSLVersion(context.Background(), "new:1"))
+		assert.Nil(t, o.imageOpenSSLVersion(context.Background(), "new:1"))
+		assert.Equal(t, 2, calls)
+	})
 }

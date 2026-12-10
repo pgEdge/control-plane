@@ -1,0 +1,3 @@
+kind: Security
+body: "`ssl_groups` now defaults to `X25519MLKEM768:X25519:prime256v1` for databases with Postgres 18 or later and OpenSSL 3.5 or later."
+time: 2026-12-08T15:09:55.000000+00:00

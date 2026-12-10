@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/pgEdge/control-plane/server/internal/database"
 	"github.com/pgEdge/control-plane/server/internal/ds"
 )
 
@@ -19,16 +18,25 @@ const openSSLVersionCommand = `ldd "$(command -v postgres)" | awk '/libssl/ {pri
 // image once to detect it, and caches the result by image.
 func (o *Orchestrator) imageOpenSSLVersion(ctx context.Context, image string) *ds.Version {
 	o.openSSLMu.Lock()
-	defer o.openSSLMu.Unlock()
-
-	if version, ok := o.openSSLVersions[image]; ok {
+	version, ok := o.openSSLVersions[image]
+	o.openSSLMu.Unlock()
+	if ok {
 		return version.Clone()
 	}
-	if o.docker == nil {
-		return nil
+
+	detect := o.detectImageOpenSSL
+	if detect == nil {
+		if o.docker == nil {
+			return nil
+		}
+		detect = func(ctx context.Context, image string) (string, error) {
+			return o.runValidationContainer(ctx, image, []string{"sh", "-c", openSSLVersionCommand}, nil, nil, nil)
+		}
 	}
-	out, err := o.runValidationContainer(ctx, image, []string{"sh", "-c", openSSLVersionCommand}, nil, nil, nil)
-	var version *ds.Version
+	// The lock isn't held while detecting, since it can pull the image, so
+	// that other images are still served from the cache. Two calls that
+	// detect the same image at once store the same result.
+	out, err := detect(ctx, image)
 	if err == nil {
 		version, err = parseImageOpenSSLVersion(out)
 	}
@@ -40,10 +48,13 @@ func (o *Orchestrator) imageOpenSSLVersion(ctx context.Context, image string) *d
 			Msg("failed to detect the openssl version of the postgres image, so hybrid post-quantum key exchange won't be offered")
 		return nil
 	}
+
+	o.openSSLMu.Lock()
 	if o.openSSLVersions == nil {
 		o.openSSLVersions = map[string]*ds.Version{}
 	}
 	o.openSSLVersions[image] = version
+	o.openSSLMu.Unlock()
 	return version.Clone()
 }
 
@@ -55,22 +66,4 @@ func parseImageOpenSSLVersion(output string) (*ds.Version, error) {
 		return nil, fmt.Errorf("unexpected openssl version output %q: %w", output, err)
 	}
 	return version, nil
-}
-
-// instanceImage returns the image that the given instance spec runs. Unlike
-// resolveInstanceImages, it doesn't change the spec.
-func (o *Orchestrator) instanceImage(spec *database.InstanceSpec) (string, error) {
-	if spec.OrchestratorOpts != nil && spec.OrchestratorOpts.Swarm != nil {
-		if spec.OrchestratorOpts.Swarm.Image != "" {
-			return spec.OrchestratorOpts.Swarm.Image, nil
-		}
-		if spec.OrchestratorOpts.Swarm.ResolvedImage != "" {
-			return spec.OrchestratorOpts.Swarm.ResolvedImage, nil
-		}
-	}
-	images, err := o.getVersions().GetImages(spec.PgEdgeVersion)
-	if err != nil {
-		return "", err
-	}
-	return images.PgEdgeImage, nil
 }

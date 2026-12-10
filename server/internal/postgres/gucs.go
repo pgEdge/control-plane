@@ -74,39 +74,6 @@ func SupportsHybridSSLGroups(version *ds.PgEdgeVersion, openSSLVersion *ds.Versi
 		openSSLVersion.Compare(minHybridSSLGroupsOpenSSLVersion) >= 0
 }
 
-// HasMLKEMSSLGroups reports whether the given parameters set ssl_groups to
-// include an ML-KEM group, such as X25519MLKEM768.
-func HasMLKEMSSLGroups(conf map[string]any) bool {
-	for key, value := range conf {
-		if NormalizeParameterName(key) == "ssl_groups" {
-			groups, _ := value.(string)
-			return strings.Contains(strings.ToUpper(groups), "MLKEM")
-		}
-	}
-	return false
-}
-
-// ValidateSSLGroups returns an error when the given parameters set ssl_groups
-// to include an ML-KEM group, such as X25519MLKEM768, that Postgres can't
-// use, since Postgres fails to start when ssl_groups names a group that its
-// OpenSSL doesn't support. A nil openSSLVersion means that it's unknown.
-func ValidateSSLGroups(conf map[string]any, version *ds.PgEdgeVersion, openSSLVersion *ds.Version) error {
-	if !HasMLKEMSSLGroups(conf) || SupportsHybridSSLGroups(version, openSSLVersion) {
-		return nil
-	}
-	var reason string
-	if version == nil || version.PostgresVersion == nil {
-		reason = "the Postgres version is unknown"
-	} else if !HasSSLGroups(version) {
-		reason = fmt.Sprintf("this instance uses Postgres %s", version.PostgresVersion)
-	} else if openSSLVersion == nil {
-		reason = "this instance's OpenSSL version is unknown"
-	} else {
-		reason = fmt.Sprintf("this instance uses OpenSSL %s", openSSLVersion)
-	}
-	return fmt.Errorf("ssl_groups includes an ML-KEM group, which needs Postgres 18 or later with OpenSSL 3.5 or later, but %s", reason)
-}
-
 func DefaultGUCs(version *ds.PgEdgeVersion, peerInstanceIDs []string) map[string]any {
 	gucs := map[string]any{
 		"archive_command":              "/bin/true",

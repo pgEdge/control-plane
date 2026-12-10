@@ -74,6 +74,10 @@ type Orchestrator struct {
 	// openSSLVersions caches the OpenSSL version of each Postgres image, keyed
 	// by image.
 	openSSLVersions map[string]*ds.Version
+	// detectImageOpenSSL runs openSSLVersionCommand in the given image and
+	// returns its output. It's nil outside of tests, which runs it in a
+	// validation container.
+	detectImageOpenSSL func(ctx context.Context, image string) (string, error)
 }
 
 func (o *Orchestrator) getVersions() *Versions {
@@ -1148,22 +1152,6 @@ func (o *Orchestrator) ValidateInstanceSpecs(ctx context.Context, changes []*dat
 	results := make([]*database.ValidationResult, 0, len(changes)*3)
 
 	for _, ch := range changes {
-		if cur := ch.Current; cur != nil && postgres.HasMLKEMSSLGroups(cur.PostgreSQLConf) {
-			var openSSLVersion *ds.Version
-			if image, err := o.instanceImage(cur); err == nil && postgres.HasSSLGroups(cur.PgEdgeVersion) {
-				openSSLVersion = o.imageOpenSSLVersion(ctx, image)
-			}
-			if err := postgres.ValidateSSLGroups(cur.PostgreSQLConf, cur.PgEdgeVersion, openSSLVersion); err != nil {
-				results = append(results, &database.ValidationResult{
-					Valid:    false,
-					NodeName: cur.NodeName,
-					HostID:   cur.HostID,
-					Errors:   []string{err.Error()},
-				})
-				continue
-			}
-		}
-
 		// Validate user-specified image overrides. Runs for every spec change,
 		// independent of the structural diff below.
 		if cur := ch.Current; cur != nil {
