@@ -200,6 +200,14 @@ Updating these fields applies with a Postgres reload, not a restart. The applica
 
 For databases with Postgres 18 or later and OpenSSL 3.5 or later, the Control Plane defaults `ssl_groups` to `X25519MLKEM768:X25519:prime256v1`. Clients that support hybrid post-quantum key exchange (`X25519MLKEM768`, which requires TLS 1.3) use it, and other clients fall back to the classical `X25519` or `prime256v1` groups. If the OpenSSL version is older than 3.5 or can't be detected, the Control Plane doesn't set this default, and Postgres uses its own.
 
+On RHEL 9 hosts that use the `systemd` orchestrator, also run this command on each host to enable post-quantum key exchange for Spock and other `libpq`-based clients:
+
+```sh
+sudo update-crypto-policies --set DEFAULT:PQ
+```
+
+Postgres only picks up the new policy when it starts, so [restart each instance](database-instances.md#restarting-instances) afterward. Swarm users don't need to do this, since the pgEdge Postgres images enable it by default.
+
 To change the groups, set `ssl_groups` in `postgresql_conf`. For example, if all of your clients support hybrid key exchange, you can drop the classical fallbacks:
 
 ```json
