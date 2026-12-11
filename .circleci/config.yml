@@ -277,6 +277,10 @@ jobs:
       systemd_os:
         description: The value of SYSTEMD_OS, e.g. rocky-9 or debian-13-community.
         type: string
+      pg_major:
+        description: The value of SYSTEMD_PG_MAJOR, e.g. 18 or 19.
+        type: string
+        default: "18"
     steps:
       - e2e_setup
       - select_e2e_tests
@@ -293,10 +297,10 @@ jobs:
               printf '%s' "${PGEDGE_CLIENT_CRT:?PGEDGE_CLIENT_CRT must be set}" | base64 -d > ~/.pgedge/client.crt
             )
       - run:
-          name: Start << parameters.systemd_os >> systemd cluster
-          command: make ci-systemd-up SYSTEMD_OS=<< parameters.systemd_os >> SKIP_PACKAGE_BUILD=1
+          name: Start << parameters.systemd_os >> Postgres << parameters.pg_major >> systemd cluster
+          command: make ci-systemd-up SYSTEMD_OS=<< parameters.systemd_os >> SKIP_PACKAGE_BUILD=1 SYSTEMD_PG_MAJOR=<< parameters.pg_major >>
       - run:
-          name: Run << parameters.systemd_os >> systemd E2E tests
+          name: Run << parameters.systemd_os >> Postgres << parameters.pg_major >> systemd E2E tests
           command: |
             make test-e2e E2E_FIXTURE='docker-systemd-<< parameters.systemd_os >>' E2E_DEBUG=1 TEST_RERUN_FAILS=2
       - run:
@@ -311,7 +315,7 @@ jobs:
           path: e2e-debug.tar.gz
       - run:
           name: Tear down cluster
-          command: make ci-systemd-down SYSTEMD_OS=<< parameters.systemd_os >>
+          command: make ci-systemd-down SYSTEMD_OS=<< parameters.systemd_os >> SYSTEMD_PG_MAJOR=<< parameters.pg_major >>
           when: always
       - add_subtest_timings
       - store_test_results:
@@ -487,6 +491,9 @@ workflows:
                 - debian-13
                 - rocky-9-community
                 - debian-13-community
+              pg_major:
+                - "18"
+                - "19"
 
   release:
     jobs:

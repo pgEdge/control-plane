@@ -16,7 +16,7 @@ import (
 
 // spock6PostgresVersions are the Postgres versions with a Spock 6.0.0-beta2
 // entry in the version manifest.
-var spock6PostgresVersions = []string{"16.16", "17.12", "18.7"}
+var spock6PostgresVersions = []string{"16.16", "17.12", "18.7", "19.0"}
 
 // TestSpock6AddNode validates the add-node workflow end-to-end against a
 // real Spock 6 cluster, adds a 3rd node, and confirms the full mesh reaches

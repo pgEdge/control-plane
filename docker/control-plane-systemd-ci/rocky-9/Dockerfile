@@ -16,6 +16,11 @@ RUN dnf install -y systemd systemd-sysv sudo && \
     sed -i '1a account    sufficient   pam_rootok.so' /etc/pam.d/sudo && \
     dnf clean all
 
+# The Postgres and Spock major versions to install. Set these through
+# SYSTEMD_PG_MAJOR and SYSTEMD_SPOCK_MAJOR in the Makefile.
+ARG PG_MAJOR=18
+ARG SPOCK_MAJOR=5
+
 # pgEdge prerequisites from the release repo, so CI tests certified builds.
 RUN --mount=type=secret,id=repo_client_crt \
     --mount=type=secret,id=repo_client_key \
@@ -39,9 +44,9 @@ trap 'rm -f /etc/pki/pgedge/client.crt /etc/pki/pgedge/client.key' EXIT
 pgedge-subscription-manager install /run/secrets/repo_client_crt /run/secrets/repo_client_key --force
 
 dnf install -y --setopt=retries=10 \
-    pgedge-postgresql18 \
-    pgedge-spock50_18 \
-    pgedge-postgresql18-contrib \
+    "pgedge-postgresql${PG_MAJOR}" \
+    "pgedge-spock${SPOCK_MAJOR}0_${PG_MAJOR}" \
+    "pgedge-postgresql${PG_MAJOR}-contrib" \
     pgedge-pgbackrest \
     pgedge-patroni \
     pgedge-postgrest \

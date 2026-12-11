@@ -724,7 +724,7 @@ func TestEmbeddedManifestValid_Spock6BetaEntryNotDefault(t *testing.T) {
 		t.Fatalf("embedded manifest cannot be parsed: %v", err)
 	}
 
-	for _, pg := range []string{"16.16", "17.12", "18.7"} {
+	for _, pg := range []string{"16.16", "17.12", "18.7", "19.0"} {
 		imgs, err := v.GetImages(ds.MustParsePgEdgeVersion(pg, "6"))
 		if err != nil {
 			t.Fatalf("expected embedded manifest to have a spock6 entry for postgres %s: %v", pg, err)
@@ -755,6 +755,33 @@ func TestEmbeddedManifestValid_Spock6BetaEntryNotDefault(t *testing.T) {
 
 	if major, _ := v.Default().SpockVersion.Major(); major != 5 {
 		t.Errorf("default spock major = %d, want 5 (spock6 beta entry must never be default)", major)
+	}
+}
+
+// TestEmbeddedManifestValid_Postgres19NotDefault verifies the real, shipped
+// version-manifest.json offers Postgres 19 with Spock 5 as a stable entry, but
+// keeps Postgres 18 as the default. We don't make a new Postgres major version
+// the default until its second minor release.
+func TestEmbeddedManifestValid_Postgres19NotDefault(t *testing.T) {
+	m := &ManifestLoader{logger: testutils.Logger(t)}
+	v, _, err := m.parseManifestData(embeddedManifest)
+	if err != nil {
+		t.Fatalf("embedded manifest cannot be parsed: %v", err)
+	}
+
+	imgs, err := v.GetImages(ds.MustParsePgEdgeVersion("19.0", "5"))
+	if err != nil {
+		t.Fatalf("expected embedded manifest to have a spock5 entry for postgres 19.0: %v", err)
+	}
+	if imgs.Stability != "stable" {
+		t.Errorf("spock5 entry for postgres 19.0: Stability = %q, want %q", imgs.Stability, "stable")
+	}
+	if !strings.Contains(imgs.PgEdgeImage, "19.0-spock5.0.15") {
+		t.Errorf("spock5 entry for postgres 19.0: image = %q, want a 19.0-spock5.0.15 image", imgs.PgEdgeImage)
+	}
+
+	if got := v.Default().PostgresVersion.String(); got != "18.7" {
+		t.Errorf("default postgres version = %s, want 18.7 (postgres 19 must not be default before 19.1)", got)
 	}
 }
 

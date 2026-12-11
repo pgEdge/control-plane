@@ -130,6 +130,12 @@
         "default": true
       },
       {
+        "postgres_version": "19.0",
+        "spock_version": "5",
+        "image": "pgedge-postgres:19.0-spock5.0.15-standard-1",
+        "stability": "stable"
+      },
+      {
         "postgres_version": "16.15",
         "spock_version": "6",
         "image": "pgedge-postgres:16.15-spock6.0.0-beta1-standard-4",
@@ -163,6 +169,12 @@
         "postgres_version": "18.7",
         "spock_version": "6",
         "image": "pgedge-postgres:18.7-spock6.0.0-beta2-standard-1",
+        "stability": "beta"
+      },
+      {
+        "postgres_version": "19.0",
+        "spock_version": "6",
+        "image": "pgedge-postgres:19.0-spock6.0.0-beta2-standard-1",
         "stability": "beta"
       }
     ],

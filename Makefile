@@ -615,8 +615,15 @@ ci-compose-down:
 
 # rocky-9, debian-13, rocky-9-community, or debian-13-community
 SYSTEMD_OS ?= rocky-9
+# The Postgres major version to install on the hosts, e.g. 18 or 19.
+SYSTEMD_PG_MAJOR ?= 18
+# The Spock major version to install on the hosts, e.g. 5 or 6. The community
+# images don't install Spock, so they ignore this.
+SYSTEMD_SPOCK_MAJOR ?= 5
 systemd_ci_dir=./docker/control-plane-systemd-ci/$(SYSTEMD_OS)
-docker_compose_systemd_ci=docker compose -f $(systemd_ci_dir)/docker-compose.yaml
+docker_compose_systemd_ci=SYSTEMD_PG_MAJOR=$(SYSTEMD_PG_MAJOR) \
+	SYSTEMD_SPOCK_MAJOR=$(SYSTEMD_SPOCK_MAJOR) \
+	docker compose -f $(systemd_ci_dir)/docker-compose.yaml
 # The architecture the image is built for: DOCKER_DEFAULT_PLATFORM's when it's
 # set (e.g. linux/amd64), otherwise the Docker daemon's.
 systemd_ci_arch=$(or $(word 2,$(subst /, ,$(DOCKER_DEFAULT_PLATFORM))),$(shell docker info --format '{{.Architecture}}'))

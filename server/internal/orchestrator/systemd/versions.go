@@ -21,7 +21,7 @@ import (
 	"github.com/spf13/afero"
 )
 
-var monitoredPgVersions = []string{"16", "17", "18"}
+var monitoredPgVersions = []string{"16", "17", "18", "19"}
 
 // supportedSpockVersions matches any 5.x or 6.x version. The max needs all
 // three components because a shorter version sorts before a longer one with
