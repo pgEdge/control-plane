@@ -138,7 +138,7 @@ func TestGenerateInstanceResourcesPatroniUnit(t *testing.T) {
 				PatroniPort: utils.PointerTo(8888),
 			}
 
-			resources, err := o.GenerateInstanceResources(spec, nil)
+			resources, err := o.GenerateInstanceResources(t.Context(), spec, nil)
 			require.NoError(t, err)
 
 			unitID := UnitResourceIdentifier(

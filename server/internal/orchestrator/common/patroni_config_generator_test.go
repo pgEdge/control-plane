@@ -602,3 +602,73 @@ func TestPatroniConfigGenerator(t *testing.T) {
 		})
 	}
 }
+
+func TestPatroniConfigGeneratorSSLGroups(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		version        *ds.PgEdgeVersion
+		openSSLVersion *ds.Version
+		specParameters map[string]any
+		expected       any
+	}{
+		{
+			name:           "postgres 17 with OpenSSL 3.5",
+			version:        ds.MustParsePgEdgeVersion("17.12", "5"),
+			openSSLVersion: ds.MustParseVersion("3.5.1"),
+		},
+		{
+			name:           "postgres 18 with OpenSSL 3.2",
+			version:        ds.MustParsePgEdgeVersion("18.7", "5"),
+			openSSLVersion: ds.MustParseVersion("3.2.2"),
+		},
+		{
+			name:    "postgres 18 with an unknown OpenSSL version",
+			version: ds.MustParsePgEdgeVersion("18.7", "5"),
+		},
+		{
+			name:           "postgres 18 with OpenSSL 3.5",
+			version:        ds.MustParsePgEdgeVersion("18.7", "5"),
+			openSSLVersion: ds.MustParseVersion("3.5.1"),
+			expected:       "X25519MLKEM768:X25519:prime256v1",
+		},
+		{
+			name:           "postgres 18 with OpenSSL 3.5 and a user override",
+			version:        ds.MustParsePgEdgeVersion("18.7", "5"),
+			openSSLVersion: ds.MustParseVersion("3.5.1"),
+			specParameters: map[string]any{"ssl_groups": "X25519MLKEM768"},
+			expected:       "X25519MLKEM768",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gen := common.NewPatroniConfigGenerator(common.PatroniConfigGeneratorOptions{
+				Instance: &database.InstanceSpec{
+					InstanceID:     "storefront-n1-689qacsi",
+					DatabaseID:     "storefront",
+					DatabaseName:   "app",
+					NodeName:       "n1",
+					NodeOrdinal:    1,
+					NodeSize:       1,
+					ClusterSize:    1,
+					PgEdgeVersion:  tc.version,
+					PostgreSQLConf: tc.specParameters,
+				},
+				HostCPUs:        4,
+				HostMemoryBytes: 1024 * 1024 * 1024 * 8,
+				OpenSSLVersion:  tc.openSSLVersion,
+				Paths: database.InstancePaths{
+					Instance: database.Paths{BaseDir: "/opt/pgedge"},
+					Host:     database.Paths{BaseDir: "/data/control-plane/instances/storefront-n1-689qacsi"},
+				},
+			})
+
+			out := gen.Generate(
+				[]string{"i-0123456789abcdef.ec2.internal:2379"},
+				&common.EtcdCreds{Username: "instance.storefront-n1-689qacsi", Password: "password"},
+				common.GenerateOptions{},
+			)
+			require.NotNil(t, out.Postgresql)
+			require.NotNil(t, out.Postgresql.Parameters)
+			require.Equal(t, tc.expected, (*out.Postgresql.Parameters)["ssl_groups"])
+		})
+	}
+}

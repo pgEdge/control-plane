@@ -172,8 +172,8 @@ func (c *ConnectionInfo) AdminDSN(dbName string) *postgres.DSN {
 }
 
 type Orchestrator interface {
-	GenerateInstanceResources(spec *InstanceSpec, scripts Scripts) (*InstanceResources, error)
-	GenerateInstanceRestoreResources(spec *InstanceSpec, taskID uuid.UUID) (*InstanceResources, error)
+	GenerateInstanceResources(ctx context.Context, spec *InstanceSpec, scripts Scripts) (*InstanceResources, error)
+	GenerateInstanceRestoreResources(ctx context.Context, spec *InstanceSpec, taskID uuid.UUID) (*InstanceResources, error)
 	GenerateServiceInstanceResources(spec *ServiceInstanceSpec) (*ServiceInstanceResources, error)
 	GetInstanceConnectionInfo(ctx context.Context,
 		databaseID, instanceID string,

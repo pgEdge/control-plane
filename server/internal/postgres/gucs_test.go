@@ -13,6 +13,58 @@ func TestDefaultGUCs(t *testing.T) {
 	assert.Equal(t, "scram-sha-256", postgres.DefaultGUCs(nil, nil)["password_encryption"])
 }
 
+func TestSupportsHybridSSLGroups(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		version        *ds.PgEdgeVersion
+		openSSLVersion *ds.Version
+		expected       bool
+	}{
+		{
+			name:           "postgres 18 with OpenSSL 3.5",
+			version:        ds.MustParsePgEdgeVersion("18.0", ""),
+			openSSLVersion: ds.MustParseVersion("3.5"),
+			expected:       true,
+		},
+		{
+			name:           "postgres 18 with a newer OpenSSL",
+			version:        ds.MustParsePgEdgeVersion("18.7", "5"),
+			openSSLVersion: ds.MustParseVersion("3.5.9"),
+			expected:       true,
+		},
+		{
+			// Postgres 19 keeps ssl_groups, so later majors are supported.
+			name:           "postgres 19",
+			version:        ds.MustParsePgEdgeVersion("19.0", ""),
+			openSSLVersion: ds.MustParseVersion("3.5.9"),
+			expected:       true,
+		},
+		{
+			name:           "postgres 18 with OpenSSL 3.4",
+			version:        ds.MustParsePgEdgeVersion("18.7", ""),
+			openSSLVersion: ds.MustParseVersion("3.4.9"),
+		},
+		{
+			name:    "postgres 18 with an unknown OpenSSL version",
+			version: ds.MustParsePgEdgeVersion("18.7", ""),
+		},
+		{
+			// ssl_groups was added in Postgres 18.
+			name:           "postgres 17",
+			version:        ds.MustParsePgEdgeVersion("17.12", ""),
+			openSSLVersion: ds.MustParseVersion("3.5.9"),
+		},
+		{
+			name:           "nil version",
+			openSSLVersion: ds.MustParseVersion("3.5.9"),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.expected, postgres.SupportsHybridSSLGroups(tc.version, tc.openSSLVersion))
+		})
+	}
+}
+
 func TestNeedsOutputPluginLibraries(t *testing.T) {
 	for _, tc := range []struct {
 		name     string

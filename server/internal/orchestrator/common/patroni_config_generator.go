@@ -57,6 +57,10 @@ type PatroniConfigGenerator struct {
 	NodeOrdinal int `json:"node_ordinal"`
 	// NodeSize is the number of instances in this Spock node.
 	NodeSize int `json:"node_size"`
+	// OpenSSLVersion is the version of the OpenSSL library that this
+	// instance's Postgres uses, or nil if it's unknown. This is used to offer
+	// hybrid post-quantum key exchange.
+	OpenSSLVersion *ds.Version `json:"openssl_version,omitempty"`
 	// OrchestratorParameters are additional parameters to be provided by the
 	// orchestrator implementation.
 	OrchestratorParameters map[string]any `json:"orchestrator_parameters,omitempty"`
@@ -104,6 +108,9 @@ type PatroniConfigGeneratorOptions struct {
 	FQDN string
 	// LogType sets the Patroni log type.
 	LogType patroni.LogType
+	// OpenSSLVersion is the version of the OpenSSL library that this
+	// instance's Postgres uses, or nil if it's unknown.
+	OpenSSLVersion *ds.Version
 	// OrchestratorParameters are additional parameters to be provided by the
 	// orchestrator implementation.
 	OrchestratorParameters map[string]any
@@ -156,6 +163,7 @@ func NewPatroniConfigGenerator(opts PatroniConfigGeneratorOptions) *PatroniConfi
 		NodeName:               opts.Instance.NodeName,
 		NodeOrdinal:            opts.Instance.NodeOrdinal,
 		NodeSize:               opts.Instance.NodeSize,
+		OpenSSLVersion:         opts.OpenSSLVersion,
 		OrchestratorParameters: opts.OrchestratorParameters,
 		PatroniPort:            opts.PatroniPort,
 		PeerInstanceIDs:        opts.Instance.PeerInstanceIDs,
@@ -234,6 +242,12 @@ func (p *PatroniConfigGenerator) parameters() map[string]any {
 		"ssl_cert_file": filepath.Join(p.PostgresCertsDir, database.PostgresServerCertName),
 		"ssl_key_file":  filepath.Join(p.PostgresCertsDir, database.PostgresServerKeyName),
 	})
+	// Offer hybrid post-quantum key exchange when this instance's Postgres can
+	// use it. Otherwise, Postgres uses its own default. Users can override this
+	// with the ssl_groups parameter in their spec, which is applied below.
+	if postgres.SupportsHybridSSLGroups(p.PgEdgeVersion, p.OpenSSLVersion) {
+		parameters["ssl_groups"] = postgres.HybridSSLGroups
+	}
 	maps.Copy(parameters, p.OrchestratorParameters)
 	if p.ArchiveCommand != "" {
 		maps.Copy(parameters, map[string]any{

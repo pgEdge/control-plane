@@ -196,6 +196,48 @@ Updating these fields applies with a Postgres reload, not a restart. The applica
 
     On the Swarm orchestrator, write IP rules against the client's real address. The bridge gateway address is only the source for connections that originate on the host running the instance.
 
+### TLS Key Exchange
+
+For databases with Postgres 18 or later and OpenSSL 3.5 or later, the Control Plane defaults `ssl_groups` to `X25519MLKEM768:X25519:prime256v1`. Clients that support hybrid post-quantum key exchange (`X25519MLKEM768`, which requires TLS 1.3) use it, and other clients fall back to the classical `X25519` or `prime256v1` groups. If the OpenSSL version is older than 3.5 or can't be detected, the Control Plane doesn't set this default, and Postgres uses its own.
+
+On RHEL 9.7 or later hosts that use the `systemd` orchestrator, also enable the `PQ` crypto subpolicy on each host so that Spock and other `libpq`-based clients offer post-quantum key exchange. Earlier RHEL 9 releases don't include this subpolicy, and their OpenSSL is older than 3.5. First check the host's current policy:
+
+```sh
+update-crypto-policies --show
+```
+
+If it's `DEFAULT`, run:
+
+```sh
+sudo update-crypto-policies --set DEFAULT:PQ
+```
+
+If the host uses another policy, add `:PQ` to it instead, such as `FUTURE:PQ`, so that you keep its other restrictions.
+
+Processes only read the policy when they start, so afterward [restart each instance](database-instances.md#restarting-instances) and any long-running `libpq` clients on the host. Swarm users don't need to do this, since the pgEdge Postgres images enable it by default.
+
+To change the groups, set `ssl_groups` in `postgresql_conf`. For example, if all of your clients support hybrid key exchange, you can drop the classical fallbacks:
+
+```json
+"postgresql_conf": {
+    "ssl_groups": "X25519MLKEM768"
+}
+```
+
+Clients that don't support `X25519MLKEM768` can't connect with this setting. That includes every client that only supports TLS 1.2, since ML-KEM groups are only available in TLS 1.3. Only use groups that your Postgres's OpenSSL supports, since Postgres won't start if `ssl_groups` names a group that it doesn't support.
+
+Hybrid key exchange is only available in TLS 1.3, so you can also require TLS 1.3 for every connection:
+
+```json
+"postgresql_conf": {
+    "ssl_min_protocol_version": "TLSv1.3"
+}
+```
+
+Clients that only support TLS 1.2 can't connect with this setting.
+
+When you update these settings, the Control Plane reloads Postgres to apply them. You don't need to restart Postgres or take any other action.
+
 ### Locale and Collation
 
 By default, every database uses the Postgres image's default locale and

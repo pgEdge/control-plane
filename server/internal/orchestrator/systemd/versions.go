@@ -17,6 +17,7 @@ import (
 
 	"github.com/pgEdge/control-plane/server/internal/config"
 	"github.com/pgEdge/control-plane/server/internal/ds"
+	pgpkg "github.com/pgEdge/control-plane/server/internal/postgres"
 	"github.com/spf13/afero"
 )
 
@@ -65,6 +66,13 @@ type InstalledVersionsProbe struct {
 	// warnings holds the warning messages from the most recent successful
 	// call to InstalledPostgresVersions, keyed by Postgres major version.
 	warnings map[string][]string
+	// openSSLVersions holds the version of the OpenSSL library that each
+	// Postgres major version uses, from the most recent successful call to
+	// InstalledPostgresVersions, keyed by Postgres major version. It's only
+	// detected for versions that have the ssl_groups parameter.
+	openSSLVersions map[string]*ds.Version
+	// EvalSymlinks resolves symlinks in a path. It can be replaced in tests.
+	EvalSymlinks func(path string) (string, error)
 }
 
 func NewInstalledVersionsProbe(
@@ -93,6 +101,7 @@ func NewInstalledVersionsProbe(
 	return &InstalledVersionsProbe{
 		ExecCommand:   execCommand,
 		Fs:            fsys,
+		EvalSymlinks:  filepath.EvalSymlinks,
 		osFamily:      cfg.OSFamily,
 		pgConfigPaths: pgConfigPaths,
 		servicePaths:  servicePaths,
@@ -265,6 +274,94 @@ func (p *InstalledVersionsProbe) InstalledPostgresVersion(pgMajor string) (*ds.P
 	return version.Clone(), true
 }
 
+// OpenSSLVersion returns the version of the OpenSSL library that the given
+// Postgres major version uses, from the most recent successful call to
+// InstalledPostgresVersions, or nil if it's unknown.
+func (p *InstalledVersionsProbe) OpenSSLVersion(pgMajor string) *ds.Version {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	return p.openSSLVersions[pgMajor].Clone()
+}
+
+// postgresOpenSSLVersion returns the version of the OpenSSL library that the
+// given postgres binary loads, from the package that installed the library.
+func (p *InstalledVersionsProbe) postgresOpenSSLVersion(ctx context.Context, postgresBin string) (*ds.Version, error) {
+	var stdout, stderr strings.Builder
+	if err := p.ExecCommand(ctx, &stdout, &stderr, "ldd", postgresBin); err != nil {
+		return nil, fmt.Errorf("failed to execute ldd: %w, stderr: %s", err, &stderr)
+	}
+	libssl, err := parseLddLibSSL(stdout.String())
+	if err != nil {
+		return nil, err
+	}
+	if resolved, err := p.EvalSymlinks(libssl); err == nil {
+		libssl = resolved
+	}
+
+	var version string
+	switch p.osFamily {
+	case config.OSFamilyRedHat:
+		stdout.Reset()
+		stderr.Reset()
+		if err := p.ExecCommand(ctx, &stdout, &stderr, "rpm", "-qf", "--queryformat", "%{VERSION}", libssl); err != nil {
+			return nil, fmt.Errorf("failed to find the package that owns %s: %w, stderr: %s", libssl, err, &stderr)
+		}
+		version, err = parsePackageVersion(stdout.String())
+	case config.OSFamilyDebian:
+		var pkg string
+		pkg, err = p.dpkgFileOwner(ctx, libssl)
+		if err == nil {
+			version, err = p.packageVersion(ctx, pkg)
+		}
+	default:
+		err = fmt.Errorf("unrecognized os family '%s'", p.osFamily)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return ds.ParseVersion(version)
+}
+
+// dpkgFileOwner returns the package that installed the given file, e.g.
+// libssl3t64:amd64. With merged /usr, the file can be recorded under /lib or
+// /usr/lib, so it retries with the other prefix.
+func (p *InstalledVersionsProbe) dpkgFileOwner(ctx context.Context, path string) (string, error) {
+	other := "/usr" + path
+	if after, ok := strings.CutPrefix(path, "/usr/"); ok {
+		other = "/" + after
+	}
+	var firstErr error
+	for _, candidate := range []string{path, other} {
+		var stdout, stderr strings.Builder
+		if err := p.ExecCommand(ctx, &stdout, &stderr, "dpkg-query", "-S", candidate); err != nil {
+			if firstErr == nil {
+				firstErr = fmt.Errorf("failed to find the package that owns %s: %w, stderr: %s", path, err, &stderr)
+			}
+			continue
+		}
+		// The output looks like "libssl3t64:amd64: /usr/lib/x86_64-linux-gnu/libssl.so.3".
+		line, _, _ := strings.Cut(strings.TrimSpace(stdout.String()), "\n")
+		if pkg, _, ok := strings.Cut(line, ": "); ok && pkg != "" {
+			return pkg, nil
+		}
+		return "", fmt.Errorf("unrecognized dpkg-query output %q", stdout.String())
+	}
+	return "", firstErr
+}
+
+// parseLddLibSSL returns the path of the libssl library in the given ldd
+// output, e.g. from "\tlibssl.so.3 => /lib64/libssl.so.3 (0x0000ffff8c3e0000)".
+func parseLddLibSSL(output string) (string, error) {
+	for _, line := range strings.Split(output, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) >= 3 && strings.HasPrefix(fields[0], "libssl.") && fields[1] == "=>" && strings.HasPrefix(fields[2], "/") {
+			return fields[2], nil
+		}
+	}
+	return "", errors.New("libssl not found in ldd output")
+}
+
 // hadWarning returns true if the most recent successful call to
 // InstalledPostgresVersions reported the given warning for the given Postgres
 // major version.
@@ -278,6 +375,7 @@ func (p *InstalledVersionsProbe) hadWarning(pgMajor string, warning error) bool 
 func (p *InstalledVersionsProbe) setInstalledPostgresVersions(
 	versions []*ds.PgEdgeVersion,
 	warnings map[string][]error,
+	openSSLVersions map[string]*ds.Version,
 ) {
 	installed := make(map[string]*ds.PgEdgeVersion, len(versions))
 	for _, version := range versions {
@@ -297,6 +395,7 @@ func (p *InstalledVersionsProbe) setInstalledPostgresVersions(
 
 	p.installed = installed
 	p.warnings = messages
+	p.openSSLVersions = openSSLVersions
 }
 
 // InstalledPostgresVersions returns the installed Postgres versions, sorted in
@@ -319,6 +418,7 @@ func (p *InstalledVersionsProbe) InstalledPostgresVersions(ctx context.Context) 
 
 	var installed []*ds.PgEdgeVersion
 	warnings := map[string][]error{}
+	openSSLVersions := map[string]*ds.Version{}
 	for _, pgMajor := range monitoredPgVersions {
 		pgConfig := p.pgConfigPaths[pgMajor]
 		out, err := p.execPgConfig(ctx, pgConfig)
@@ -350,6 +450,20 @@ func (p *InstalledVersionsProbe) InstalledPostgresVersions(ctx context.Context) 
 		postgres := &ds.PgEdgeVersion{
 			PostgresVersion: pgVersion,
 			Stability:       prereleaseStability(pgVersion),
+		}
+		// The OpenSSL version is only used for ssl_groups. A failure keeps the
+		// version from the previous call, so that a transient failure doesn't
+		// change the defaults.
+		postgresBin := filepath.Join(filepath.Dir(pgConfig), "postgres")
+		if _, statErr := p.Fs.Stat(postgresBin); statErr == nil && pgpkg.HasSSLGroups(postgres) {
+			openSSLVersion, sslErr := p.postgresOpenSSLVersion(ctx, postgresBin)
+			if sslErr != nil {
+				openSSLVersion = p.OpenSSLVersion(pgMajor)
+				versionWarnings = append(versionWarnings, fmt.Errorf("failed to get the openssl version for postgres %s: %w", pgMajor, sslErr))
+			}
+			if openSSLVersion != nil {
+				openSSLVersions[pgMajor] = openSSLVersion
+			}
 		}
 
 		spockVersion, err := extensionVersion(p.Fs, out.shareDir, "spock")
@@ -410,7 +524,7 @@ func (p *InstalledVersionsProbe) InstalledPostgresVersions(ctx context.Context) 
 			}
 		}
 	}
-	p.setInstalledPostgresVersions(installed, warnings)
+	p.setInstalledPostgresVersions(installed, warnings, openSSLVersions)
 
 	return installed, errors.Join(newWarnings...)
 }

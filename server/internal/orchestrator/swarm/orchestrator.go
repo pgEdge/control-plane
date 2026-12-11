@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/cschleiden/go-workflows/workflow"
@@ -21,6 +22,7 @@ import (
 	"github.com/docker/docker/api/types/mount"
 	"github.com/docker/docker/api/types/network"
 	"github.com/docker/docker/api/types/swarm"
+	"github.com/docker/docker/pkg/stdcopy"
 	"github.com/docker/go-connections/nat"
 	"github.com/google/uuid"
 	"github.com/rs/zerolog"
@@ -67,6 +69,15 @@ type Orchestrator struct {
 	memBytes           uint64
 	swarmNodeID        string
 	controlAvailable   bool
+
+	openSSLMu sync.Mutex
+	// openSSLVersions caches the OpenSSL version of each Postgres image, keyed
+	// by image.
+	openSSLVersions map[string]*ds.Version
+	// detectImageOpenSSL runs openSSLVersionCommand in the given image and
+	// returns its output. It's nil outside of tests, which runs it in a
+	// validation container.
+	detectImageOpenSSL func(ctx context.Context, image string) (string, error)
 }
 
 func (o *Orchestrator) getVersions() *Versions {
@@ -177,8 +188,8 @@ func (o *Orchestrator) PopulateHostStatus(ctx context.Context, status *host.Host
 	return nil
 }
 
-func (o *Orchestrator) GenerateInstanceResources(spec *database.InstanceSpec, scripts database.Scripts) (*database.InstanceResources, error) {
-	instance, instanceDependencies, nodeDependents, err := o.instanceResources(spec, scripts)
+func (o *Orchestrator) GenerateInstanceResources(ctx context.Context, spec *database.InstanceSpec, scripts database.Scripts) (*database.InstanceResources, error) {
+	instance, instanceDependencies, nodeDependents, err := o.instanceResources(ctx, spec, scripts)
 	if err != nil {
 		return nil, err
 	}
@@ -383,10 +394,15 @@ func defaultGUCs(version *ds.PgEdgeVersion) map[string]any {
 	return gucs
 }
 
-func (o *Orchestrator) instanceResources(spec *database.InstanceSpec, scripts database.Scripts) (*database.InstanceResource, []resource.Resource, []resource.Resource, error) {
+func (o *Orchestrator) instanceResources(ctx context.Context, spec *database.InstanceSpec, scripts database.Scripts) (*database.InstanceResource, []resource.Resource, []resource.Resource, error) {
 	images, err := o.resolveInstanceImages(spec)
 	if err != nil {
 		return nil, nil, nil, err
+	}
+	// The OpenSSL version is only used for ssl_groups.
+	var openSSLVersion *ds.Version
+	if postgres.HasSSLGroups(spec.PgEdgeVersion) {
+		openSSLVersion = o.imageOpenSSLVersion(ctx, images.PgEdgeImage)
 	}
 
 	instanceHostname := fmt.Sprintf("postgres-%s", spec.InstanceID)
@@ -489,6 +505,7 @@ func (o *Orchestrator) instanceResources(spec *database.InstanceSpec, scripts da
 				FQDN:                   instanceHostname,
 				LogType:                patroni.LogTypeJson,
 				Paths:                  paths,
+				OpenSSLVersion:         openSSLVersion,
 				OrchestratorParameters: defaultGUCs(spec.PgEdgeVersion),
 			}),
 		},
@@ -601,14 +618,14 @@ func (o *Orchestrator) instanceResources(spec *database.InstanceSpec, scripts da
 	return instance, instanceDependencies, nodeDependents, nil
 }
 
-func (o *Orchestrator) GenerateInstanceRestoreResources(spec *database.InstanceSpec, taskID uuid.UUID) (*database.InstanceResources, error) {
+func (o *Orchestrator) GenerateInstanceRestoreResources(ctx context.Context, spec *database.InstanceSpec, taskID uuid.UUID) (*database.InstanceResources, error) {
 	if spec.RestoreConfig == nil {
 		return nil, fmt.Errorf("missing restore config for node %s instance %s", spec.NodeName, spec.InstanceID)
 	}
 
 	spec.InPlaceRestore = true
 
-	instance, instanceDependencies, nodeDependents, err := o.instanceResources(spec, nil)
+	instance, instanceDependencies, nodeDependents, err := o.instanceResources(ctx, spec, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate instance resources: %w", err)
 	}
@@ -1417,6 +1434,10 @@ func (o *Orchestrator) runValidationContainer(
 	if err := o.docker.ContainerLogs(ctx, buf, containerID, container.LogsOptions{ShowStdout: true}); err != nil {
 		return "", fmt.Errorf("log fetch failed: %w", err)
 	}
+	stdout, err := demuxContainerLogs(buf)
+	if err != nil {
+		return "", err
+	}
 
 	// Stop the container gracefully
 	timeoutSeconds := 5
@@ -1424,7 +1445,18 @@ func (o *Orchestrator) runValidationContainer(
 		o.logger.Warn().Err(err).Msg("graceful stop failed")
 	}
 
-	return strings.TrimSpace(buf.String()), nil
+	return strings.TrimSpace(stdout), nil
+}
+
+// demuxContainerLogs returns the stdout in the given container logs. The
+// validation containers don't have a TTY, so Docker multiplexes their output
+// streams, with a header before each chunk.
+func demuxContainerLogs(logs io.Reader) (string, error) {
+	var stdout bytes.Buffer
+	if _, err := stdcopy.StdCopy(&stdout, io.Discard, logs); err != nil {
+		return "", fmt.Errorf("failed to read container logs: %w", err)
+	}
+	return stdout.String(), nil
 }
 
 func (o *Orchestrator) validatePortAvailable(ctx context.Context, nodeName string, port int) error {

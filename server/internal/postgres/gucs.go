@@ -47,6 +47,33 @@ func NeedsOutputPluginLibraries(version *ds.PgEdgeVersion) bool {
 	return pgVersion.Compare(minVersion) >= 0
 }
 
+// HybridSSLGroups offers hybrid post-quantum key exchange first, then the
+// classical groups for clients that don't support it.
+const HybridSSLGroups = "X25519MLKEM768:X25519:prime256v1"
+
+// minHybridSSLGroupsOpenSSLVersion is the first OpenSSL version that supports
+// X25519MLKEM768.
+var minHybridSSLGroupsOpenSSLVersion = ds.MustParseVersion("3.5")
+
+// HasSSLGroups reports whether the given version's Postgres has the
+// ssl_groups parameter, which Postgres 18 added.
+func HasSSLGroups(version *ds.PgEdgeVersion) bool {
+	if version == nil || version.PostgresVersion == nil {
+		return false
+	}
+	major, ok := version.PostgresVersion.Major()
+	return ok && major >= 18
+}
+
+// SupportsHybridSSLGroups reports whether Postgres can use HybridSSLGroups.
+// Postgres fails to start when ssl_groups names a group that its OpenSSL
+// doesn't support, so this is false when the OpenSSL version is unknown.
+func SupportsHybridSSLGroups(version *ds.PgEdgeVersion, openSSLVersion *ds.Version) bool {
+	return HasSSLGroups(version) &&
+		openSSLVersion != nil &&
+		openSSLVersion.Compare(minHybridSSLGroupsOpenSSLVersion) >= 0
+}
+
 func DefaultGUCs(version *ds.PgEdgeVersion, peerInstanceIDs []string) map[string]any {
 	gucs := map[string]any{
 		"archive_command":              "/bin/true",
