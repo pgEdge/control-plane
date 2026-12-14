@@ -17,6 +17,15 @@ import (
 	"github.com/google/uuid"
 )
 
+// CAValidity is kept short because the CA is rotated at half its lifetime.
+const CAValidity = 3 * 365 * 24 * time.Hour
+
+// P-384 per CNSA 2.0. Go picks the signature hash from the CA's curve, so this
+// also makes the CA sign with ECDSA-SHA384.
+func generateKey() (*ecdsa.PrivateKey, error) {
+	return ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+}
+
 type RootCA struct {
 	Cert      *x509.Certificate
 	Key       crypto.Signer
@@ -30,23 +39,22 @@ func CreateRootCA() (*RootCA, error) {
 		return nil, fmt.Errorf("failed to generate serial number: %w", err)
 	}
 
+	now := time.Now()
 	template := &x509.Certificate{
 		SerialNumber: sn,
 		Subject: pkix.Name{
 			CommonName:   uuid.NewString(),
 			Organization: []string{"pgEdge, Inc."},
 		},
-		NotAfter:              time.Now().AddDate(20, 0, 0), // 20 years
-		NotBefore:             time.Now(),
+		NotAfter:              now.Add(CAValidity),
+		NotBefore:             now,
 		IsCA:                  true,
 		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth, x509.ExtKeyUsageServerAuth},
 		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,
 		BasicConstraintsValid: true,
 	}
 
-	// P256 uses an optimized assembly implementation and provides the same
-	// level of security as a 3072-bit RSA key.
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	key, err := generateKey()
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate key pair: %w", err)
 	}
@@ -69,51 +77,6 @@ func CreateRootCA() (*RootCA, error) {
 	return &RootCA{Cert: cert, Key: key, JoinToken: token}, nil
 }
 
-func (ca *RootCA) CreateCertificate(commonName string, validFor time.Duration) ([]byte, []byte, error) {
-	privKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	serialNumber, err := rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128))
-	if err != nil {
-		return nil, nil, err
-	}
-
-	template := x509.Certificate{
-		SerialNumber: serialNumber,
-		Subject: pkix.Name{
-			CommonName: commonName,
-		},
-		NotBefore:   time.Now(),
-		NotAfter:    time.Now().Add(validFor),
-		KeyUsage:    x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
-		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
-	}
-
-	certDER, err := x509.CreateCertificate(rand.Reader, &template, ca.Cert, &privKey.PublicKey, ca.Key)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	certPEM := pem.EncodeToMemory(&pem.Block{
-		Type:  "CERTIFICATE",
-		Bytes: certDER,
-	})
-
-	keyBytes, err := x509.MarshalECPrivateKey(privKey)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	keyPEM := pem.EncodeToMemory(&pem.Block{
-		Type:  "EC PRIVATE KEY",
-		Bytes: keyBytes,
-	})
-
-	return certPEM, keyPEM, nil
-}
-
 func (ca *RootCA) CreateSignedCertFromCSR(csrPEM []byte, validFor time.Duration) ([]byte, error) {
 	csrBlock, _ := pem.Decode(csrPEM)
 	if csrBlock == nil || csrBlock.Type != "CERTIFICATE REQUEST" {
@@ -134,11 +97,18 @@ func (ca *RootCA) CreateSignedCertFromCSR(csrPEM []byte, validFor time.Duration)
 		return nil, err
 	}
 
+	// Certificates can't be verified after the CA expires.
+	now := time.Now()
+	notAfter := now.Add(validFor)
+	if notAfter.After(ca.Cert.NotAfter) {
+		notAfter = ca.Cert.NotAfter
+	}
+
 	template := x509.Certificate{
 		SerialNumber: serialNumber,
 		Subject:      csr.Subject,
-		NotBefore:    time.Now(),
-		NotAfter:     time.Now().Add(validFor),
+		NotBefore:    now,
+		NotAfter:     notAfter,
 		KeyUsage:     x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
 		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageClientAuth},
 		IPAddresses:  csr.IPAddresses,
