@@ -302,7 +302,7 @@ deployments. The preview uses Spock 6.0.0-beta2.
 
 On Docker Swarm, the version manifest offers Spock 6 entries with
 [`"stability": "beta"`](#image-stability) for Postgres 16.16, 17.12,
-and 18.7. Beta entries are excluded from image upgrades and are never
+18.7, and 19.0. Beta entries are excluded from image upgrades and are never
 chosen for a database that omits `postgres_version` and `spock_version`.
 To create a new database on Spock 6, set `postgres_version` and
 `spock_version` to match a manifest entry:

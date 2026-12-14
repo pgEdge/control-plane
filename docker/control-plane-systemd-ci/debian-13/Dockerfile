@@ -18,6 +18,11 @@ RUN apt-get update && \
           /lib/systemd/system/basic.target.wants/* && \
     rm -rf /var/lib/apt/lists/*
 
+# The Postgres and Spock major versions to install. Set these through
+# SYSTEMD_PG_MAJOR and SYSTEMD_SPOCK_MAJOR in the Makefile.
+ARG PG_MAJOR=18
+ARG SPOCK_MAJOR=5
+
 # pgEdge prerequisites from the release repo, so CI tests certified builds.
 # The RAG server package enables its own unit, which would listen on port
 # 8080 at boot. The Control Plane runs its own RAG units, so disable it.
@@ -45,8 +50,8 @@ pgedge-subscription-manager install /run/secrets/repo_client_crt /run/secrets/re
 
 apt-get update -o Acquire::Retries=5
 apt-get install -y -o Acquire::Retries=5 \
-    pgedge-postgresql-18 \
-    pgedge-postgresql-18-spock50 \
+    "pgedge-postgresql-${PG_MAJOR}" \
+    "pgedge-postgresql-${PG_MAJOR}-spock${SPOCK_MAJOR}0" \
     pgedge-pgbackrest \
     pgedge-patroni \
     pgedge-postgrest \

@@ -29,7 +29,11 @@ func TestInstalledVersionsProbe(t *testing.T) {
 		rhelPg18Config     = "/usr/pgsql-18/bin/pg_config"
 		rhelPg17Spock      = "/usr/pgsql-17/share/extension/spock.control"
 		rhelPg18Spock      = "/usr/pgsql-18/share/extension/spock.control"
-		customPg17Config   = "/opt/postgresql/17/bin/pg_config"
+		debianPg19Config   = "/usr/lib/postgresql/19/bin/pg_config"
+		debianPg19Spock    = "/usr/share/postgresql/19/extension/spock.control"
+		rhelPg19Config     = "/usr/pgsql-19/bin/pg_config"
+		rhelPg19Spock      = "/usr/pgsql-19/share/extension/spock.control"
+		customPg17Config  = "/opt/postgresql/17/bin/pg_config"
 		customPg17Spock    = "/opt/postgresql/17/share/extension/spock.control"
 		customPg17ShareDir = "/opt/postgresql/17/share"
 	)
@@ -238,6 +242,47 @@ func TestInstalledVersionsProbe(t *testing.T) {
 				{
 					PostgresVersion: ds.MustParseVersion("17.11"),
 					SpockVersion:    ds.MustParseVersion("5"),
+				},
+			},
+		},
+		{
+			name: "debian postgres 19 alongside postgres 18",
+			fsys: testFs(map[string]string{
+				debianPg18Config: "",
+				debianPg18Spock:  spock5Control,
+				debianPg19Config: "",
+				debianPg19Spock:  spock5Control,
+			}),
+			osFamily: config.OSFamilyDebian,
+			outputs: map[string]mockPgConfigOutput{
+				debianPg18Config: {stdout: testDebianPg18ConfigOut},
+				debianPg19Config: {stdout: testDebianPg19ConfigOut},
+			},
+			expectedOutput: []*ds.PgEdgeVersion{
+				{
+					PostgresVersion: ds.MustParseVersion("19.0"),
+					SpockVersion:    ds.MustParseVersion("5"),
+				},
+				{
+					PostgresVersion: ds.MustParseVersion("18.4"),
+					SpockVersion:    ds.MustParseVersion("5"),
+				},
+			},
+		},
+		{
+			name: "rhel postgres 19 with spock 6",
+			fsys: testFs(map[string]string{
+				rhelPg19Config: "",
+				rhelPg19Spock:  spock6Control,
+			}),
+			osFamily: config.OSFamilyRedHat,
+			outputs: map[string]mockPgConfigOutput{
+				rhelPg19Config: {stdout: testRHELPg19ConfigOut},
+			},
+			expectedOutput: []*ds.PgEdgeVersion{
+				{
+					PostgresVersion: ds.MustParseVersion("19.0"),
+					SpockVersion:    ds.MustParseVersion("6"),
 				},
 			},
 		},
@@ -1222,7 +1267,21 @@ LDFLAGS_SL =
 LIBS = -lpgcommon -lpgport -lselinux -lzstd -llz4 -lxslt -lxml2 -lpam -lssl -lcrypto -lgssapi_krb5 -lz -lreadline -lm -lnuma 
 VERSION = PostgreSQL 18.4`
 
-const testDebianRCPgConfigOut = `BINDIR = /usr/lib/postgresql/18/bin
+var testDebianPg19ConfigOut = withPgConfigValues(testDebianPg18ConfigOut, map[string]string{
+	"BINDIR":    "/usr/lib/postgresql/19/bin",
+	"PKGLIBDIR": "/usr/lib/postgresql/19/lib",
+	"SHAREDIR":  "/usr/share/postgresql/19",
+	"VERSION":   "PostgreSQL 19.0 (Debian 19.0-1.pgdg13+1)",
+})
+
+var testRHELPg19ConfigOut = withPgConfigValues(testRHELPg18ConfigOut, map[string]string{
+	"BINDIR":    "/usr/pgsql-19/bin",
+	"PKGLIBDIR": "/usr/pgsql-19/lib",
+	"SHAREDIR":  "/usr/pgsql-19/share",
+	"VERSION":   "PostgreSQL 19.0",
+})
+
+const testDebianRCPgConfigOut =`BINDIR = /usr/lib/postgresql/18/bin
 DOCDIR = /usr/share/doc/postgresql-doc-18
 HTMLDIR = /usr/share/doc/postgresql-doc-18
 INCLUDEDIR = /usr/include/postgresql

@@ -19,6 +19,10 @@ RUN apt-get update && \
           /lib/systemd/system/basic.target.wants/* && \
     rm -rf /var/lib/apt/lists/*
 
+# The Postgres major version to install. Set this through SYSTEMD_PG_MAJOR in
+# the Makefile.
+ARG PG_MAJOR=18
+
 # Community prerequisites from the PGDG repo. The Control Plane manages its
 # own clusters, so we prevent the Postgres package from creating a default
 # one.
@@ -29,7 +33,7 @@ RUN apt-get update -o Acquire::Retries=5 && \
     /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y && \
     apt-get update -o Acquire::Retries=5 && \
     apt-get install -y -o Acquire::Retries=5 \
-      postgresql-18 \
+      "postgresql-${PG_MAJOR}" \
       pgbackrest \
       patroni \
       python3-etcd && \

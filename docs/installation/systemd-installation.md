@@ -60,8 +60,8 @@ dependencies:
 
 ```sh
 # Install the required packages for your Postgres version. We currently support
-# versions 16, 17, and 18. Set POSTGRES_MAJOR_VERSION to your desired version.
-POSTGRES_MAJOR_VERSION='<16|17|18>'
+# versions 16, 17, 18, and 19. Set POSTGRES_MAJOR_VERSION to your desired version.
+POSTGRES_MAJOR_VERSION='<16|17|18|19>'
 sudo dnf install -y \
       pgedge-postgresql${POSTGRES_MAJOR_VERSION} \
       pgedge-spock50_${POSTGRES_MAJOR_VERSION} \
@@ -95,8 +95,8 @@ dependencies:
 sudo apt update
 
 # Install the required packages for your Postgres version. We currently support
-# versions 16, 17, and 18. Set POSTGRES_MAJOR_VERSION to your desired version.
-POSTGRES_MAJOR_VERSION='<16|17|18>'
+# versions 16, 17, 18, and 19. Set POSTGRES_MAJOR_VERSION to your desired version.
+POSTGRES_MAJOR_VERSION='<16|17|18|19>'
 sudo apt install -y \
       pgedge-postgresql-${POSTGRES_MAJOR_VERSION} \
       pgedge-postgresql-${POSTGRES_MAJOR_VERSION}-spock50 \
@@ -145,8 +145,8 @@ dependencies:
 
 ```sh
 # Install the required packages for your Postgres version. We currently support
-# versions 16, 17, and 18. Set POSTGRES_MAJOR_VERSION to your desired version.
-POSTGRES_MAJOR_VERSION='<16|17|18>'
+# versions 16, 17, 18, and 19. Set POSTGRES_MAJOR_VERSION to your desired version.
+POSTGRES_MAJOR_VERSION='<16|17|18|19>'
 sudo dnf install -y \
       postgresql${POSTGRES_MAJOR_VERSION}-server \
       postgresql${POSTGRES_MAJOR_VERSION}-contrib \
@@ -193,8 +193,8 @@ dependencies:
 sudo apt update
 
 # Install the required packages for your Postgres version. We currently support
-# versions 16, 17, and 18. Set POSTGRES_MAJOR_VERSION to your desired version.
-POSTGRES_MAJOR_VERSION='<16|17|18>'
+# versions 16, 17, 18, and 19. Set POSTGRES_MAJOR_VERSION to your desired version.
+POSTGRES_MAJOR_VERSION='<16|17|18|19>'
 sudo apt install -y \
       postgresql-${POSTGRES_MAJOR_VERSION} \
       pgbackrest \
