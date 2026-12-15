@@ -354,6 +354,10 @@ func (s *PostInitHandlers) CreateDatabase(ctx context.Context, req *api.CreateDa
 		return nil, makeInvalidInputErr(fmt.Errorf("failed to validate database spec: %w", err))
 	}
 
+	if err := s.validateSpecHostsResponding(ctx, spec); err != nil {
+		return nil, err
+	}
+
 	// Full validation on create (no PreviousSpec, not delta mode).
 	input := &workflows.ValidateSpecInput{
 		DatabaseID:   spec.DatabaseID,
@@ -382,6 +386,26 @@ func (s *PostInitHandlers) CreateDatabase(ctx context.Context, req *api.CreateDa
 		Database: databaseToAPI(db),
 		Task:     taskToAPI(t),
 	}, nil
+}
+
+// validateSpecHostsResponding fails fast if any host that the spec uses is
+// unreachable, rather than waiting for the ValidateSpec workflow to time out.
+func (s *PostInitHandlers) validateSpecHostsResponding(ctx context.Context, spec *database.Spec) error {
+	hostIDs := ds.NewSet[string]()
+	for _, node := range spec.Nodes {
+		hostIDs.Add(node.HostIDs...)
+	}
+	for _, svc := range spec.Services {
+		hostIDs.Add(svc.HostIDs...)
+	}
+	hosts, err := s.hostSvc.GetHosts(ctx, hostIDs.ToSlice())
+	if err != nil {
+		return apiErr(fmt.Errorf("failed to get hosts: %w", err))
+	}
+	if err := validateHostsResponding(hosts); err != nil {
+		return makeInvalidInputErr(err)
+	}
+	return nil
 }
 
 func (s *PostInitHandlers) GetDatabase(ctx context.Context, req *api.GetDatabasePayload) (*api.Database, error) {
@@ -453,6 +477,9 @@ func (s *PostInitHandlers) UpdateDatabase(ctx context.Context, req *api.UpdateDa
 	err = s.dbSvc.PopulateSpecDefaults(ctx, spec, existing.Spec)
 	if err != nil {
 		return nil, makeInvalidInputErr(fmt.Errorf("failed to validate database spec: %w", err))
+	}
+	if err := s.validateSpecHostsResponding(ctx, spec); err != nil {
+		return nil, err
 	}
 
 	input := &workflows.ValidateSpecInput{
