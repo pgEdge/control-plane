@@ -500,6 +500,526 @@
         }
       }
     },
+    "/v1/cluster/tasks": {
+      "get": {
+        "tags": [
+          "Cluster"
+        ],
+        "summary": "List cluster tasks",
+        "description": "Lists all tasks for the cluster.",
+        "operationId": "list-cluster-tasks",
+        "parameters": [
+          {
+            "name": "after_task_id",
+            "in": "query",
+            "description": "ID of the task to start from.",
+            "allowEmptyValue": true,
+            "schema": {
+              "type": "string",
+              "description": "ID of the task to start from.",
+              "example": "3c875a27-f6a6-4c1c-ba5f-6972fb1fc348",
+              "format": "uuid"
+            },
+            "example": "3c875a27-f6a6-4c1c-ba5f-6972fb1fc348"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum number of tasks to return.",
+            "allowEmptyValue": true,
+            "schema": {
+              "type": "integer",
+              "description": "Maximum number of tasks to return.",
+              "example": 100,
+              "format": "int64"
+            },
+            "example": 100
+          },
+          {
+            "name": "sort_order",
+            "in": "query",
+            "description": "Sort order for the tasks.",
+            "allowEmptyValue": true,
+            "schema": {
+              "type": "string",
+              "description": "Sort order for the tasks.",
+              "example": "ascend",
+              "enum": [
+                "asc",
+                "ascend",
+                "ascending",
+                "desc",
+                "descend",
+                "descending"
+              ]
+            },
+            "example": "ascend"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListClusterTasksResponse"
+                },
+                "example": {
+                  "tasks": [
+                    {
+                      "completed_at": "2026-12-14T17:54:36Z",
+                      "created_at": "2026-12-14T17:24:28Z",
+                      "entity_id": "7a3e5b2c-1d4f-4e6a-9b8c-0d1e2f3a4b5c",
+                      "scope": "cluster",
+                      "status": "completed",
+                      "task_id": "019b1e2a-5f6b-7c8d-9e0f-1a2b3c4d5e6f",
+                      "type": "rotate_ca"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_input: Bad Request response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "message": "A longer description of the error.",
+                  "name": "error_name"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "cluster_not_initialized: Conflict response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "message": "A longer description of the error.",
+                  "name": "error_name"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "server_error: Internal Server Error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "message": "A longer description of the error.",
+                  "name": "error_name"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Unexpected error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "message": "A longer description of the error.",
+                  "name": "error_name"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/cluster/tasks/{task_id}": {
+      "get": {
+        "tags": [
+          "Cluster"
+        ],
+        "summary": "Get cluster task",
+        "description": "Returns information about a particular task for the cluster.",
+        "operationId": "get-cluster-task",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "description": "ID of the task to get.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "ID of the task to get.",
+              "example": "3c875a27-f6a6-4c1c-ba5f-6972fb1fc348",
+              "format": "uuid"
+            },
+            "example": "3c875a27-f6a6-4c1c-ba5f-6972fb1fc348"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Task"
+                },
+                "example": {
+                  "completed_at": "2025-06-18T16:52:35Z",
+                  "created_at": "2025-06-18T16:52:05Z",
+                  "database_id": "storefront",
+                  "entity_id": "storefront",
+                  "scope": "database",
+                  "status": "completed",
+                  "task_id": "019783f4-75f4-71e7-85a3-c9b96b345d77",
+                  "type": "create"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_input: Bad Request response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "message": "A longer description of the error.",
+                  "name": "error_name"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: Not Found response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "message": "A longer description of the error.",
+                  "name": "error_name"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "cluster_not_initialized: Conflict response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "message": "A longer description of the error.",
+                  "name": "error_name"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "server_error: Internal Server Error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "message": "A longer description of the error.",
+                  "name": "error_name"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Unexpected error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "message": "A longer description of the error.",
+                  "name": "error_name"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/cluster/tasks/{task_id}/logs": {
+      "get": {
+        "tags": [
+          "Cluster"
+        ],
+        "summary": "Get cluster task logs",
+        "description": "Returns the log of a particular task for the cluster.",
+        "operationId": "get-cluster-task-log",
+        "parameters": [
+          {
+            "name": "after_entry_id",
+            "in": "query",
+            "description": "ID of the entry to start from.",
+            "allowEmptyValue": true,
+            "schema": {
+              "type": "string",
+              "description": "ID of the entry to start from.",
+              "example": "3c875a27-f6a6-4c1c-ba5f-6972fb1fc348",
+              "format": "uuid"
+            },
+            "example": "3c875a27-f6a6-4c1c-ba5f-6972fb1fc348"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum number of entries to return.",
+            "allowEmptyValue": true,
+            "schema": {
+              "type": "integer",
+              "description": "Maximum number of entries to return.",
+              "example": 100,
+              "format": "int64"
+            },
+            "example": 100
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "description": "ID of the task to get the logs for.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "ID of the task to get the logs for.",
+              "example": "3c875a27-f6a6-4c1c-ba5f-6972fb1fc348",
+              "format": "uuid"
+            },
+            "example": "3c875a27-f6a6-4c1c-ba5f-6972fb1fc348"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskLog"
+                },
+                "examples": {
+                  "node_backup task log": {
+                    "summary": "node_backup task log",
+                    "description": "The task log from a 'node_backup' task. These messages are produced by pgbackrest.",
+                    "value": {
+                      "entity_id": "storefront",
+                      "entries": [
+                        {
+                          "message": "P00   INFO: backup command begin 2.55.1: --config=/opt/pgedge/configs/pgbackrest.backup.conf --exec-id=198-b17fae6e --log-level-console=info --no-log-timestamp --pg1-path=/opt/pgedge/data/pgdata --pg1-user=pgedge --repo1-cipher-type=none --repo1-path=/backups/databases/storefront/n1 --repo1-retention-full=7 --repo1-retention-full-type=time --repo1-type=posix --stanza=db --start-fast --type=full",
+                          "timestamp": "2025-06-18T17:54:34Z"
+                        },
+                        {
+                          "message": "P00   INFO: execute non-exclusive backup start: backup begins after the requested immediate checkpoint completes",
+                          "timestamp": "2025-06-18T17:54:34Z"
+                        },
+                        {
+                          "message": "P00   INFO: backup start archive = 000000020000000000000004, lsn = 0/4000028",
+                          "timestamp": "2025-06-18T17:54:34Z"
+                        },
+                        {
+                          "message": "P00   INFO: check archive for prior segment 000000020000000000000003",
+                          "timestamp": "2025-06-18T17:54:34Z"
+                        },
+                        {
+                          "message": "P00   INFO: execute non-exclusive backup stop and wait for all WAL segments to archive",
+                          "timestamp": "2025-06-18T17:54:36Z"
+                        },
+                        {
+                          "message": "P00   INFO: backup stop archive = 000000020000000000000004, lsn = 0/4000120",
+                          "timestamp": "2025-06-18T17:54:36Z"
+                        },
+                        {
+                          "message": "P00   INFO: check archive for segment(s) 000000020000000000000004:000000020000000000000004",
+                          "timestamp": "2025-06-18T17:54:36Z"
+                        },
+                        {
+                          "message": "P00   INFO: new backup label = 20250618-175434F",
+                          "timestamp": "2025-06-18T17:54:36Z"
+                        },
+                        {
+                          "message": "P00   INFO: full backup size = 30.6MB, file total = 1342",
+                          "timestamp": "2025-06-18T17:54:36Z"
+                        },
+                        {
+                          "message": "P00   INFO: backup command end: completed successfully",
+                          "timestamp": "2025-06-18T17:54:36Z"
+                        },
+                        {
+                          "message": "P00   INFO: expire command begin 2.55.1: --config=/opt/pgedge/configs/pgbackrest.backup.conf --exec-id=198-b17fae6e --log-level-console=info --no-log-timestamp --repo1-cipher-type=none --repo1-path=/backups/databases/storefront/n1 --repo1-retention-full=7 --repo1-retention-full-type=time --repo1-type=posix --stanza=db",
+                          "timestamp": "2025-06-18T17:54:36Z"
+                        },
+                        {
+                          "message": "P00   INFO: repo1: time-based archive retention not met - archive logs will not be expired",
+                          "timestamp": "2025-06-18T17:54:36Z"
+                        },
+                        {
+                          "message": "P00   INFO: expire command end: completed successfully",
+                          "timestamp": "2025-06-18T17:54:36Z"
+                        }
+                      ],
+                      "last_entry_id": "0197842d-b14d-7c69-86c1-c006a7c65318",
+                      "scope": "database",
+                      "task_id": "0197842d-9082-7496-b787-77bd2e11809f",
+                      "task_status": "completed"
+                    }
+                  },
+                  "update task log": {
+                    "summary": "update task log",
+                    "description": "This is the task log of an update task. This example excludes many entries for brevity.",
+                    "value": {
+                      "entity_id": "storefront",
+                      "entries": [
+                        {
+                          "message": "refreshing current state",
+                          "timestamp": "2025-06-18T17:53:19Z"
+                        },
+                        {
+                          "fields": {
+                            "duration_ms": 8972
+                          },
+                          "message": "finished refreshing current state (took 8.972080116s)",
+                          "timestamp": "2025-06-18T17:53:28Z"
+                        },
+                        {
+                          "fields": {
+                            "host_id": "host-1",
+                            "resource_id": "storefront-n1-689qacsi-backup",
+                            "resource_type": "swarm.pgbackrest_config"
+                          },
+                          "message": "creating resource swarm.pgbackrest_config::storefront-n1-689qacsi-backup",
+                          "timestamp": "2025-06-18T17:53:29Z"
+                        },
+                        {
+                          "fields": {
+                            "host_id": "host-2",
+                            "resource_id": "storefront-n2-9ptayhma-backup",
+                            "resource_type": "swarm.pgbackrest_config"
+                          },
+                          "message": "creating resource swarm.pgbackrest_config::storefront-n2-9ptayhma-backup",
+                          "timestamp": "2025-06-18T17:53:29Z"
+                        },
+                        {
+                          "fields": {
+                            "duration_ms": 383,
+                            "host_id": "host-3",
+                            "resource_id": "n3",
+                            "resource_type": "swarm.pgbackrest_stanza",
+                            "success": true
+                          },
+                          "message": "finished creating resource swarm.pgbackrest_stanza::n3 (took 383.568613ms)",
+                          "timestamp": "2025-06-18T17:54:02Z"
+                        },
+                        {
+                          "fields": {
+                            "duration_ms": 1181,
+                            "host_id": "host-1",
+                            "resource_id": "n1",
+                            "resource_type": "swarm.pgbackrest_stanza",
+                            "success": true
+                          },
+                          "message": "finished creating resource swarm.pgbackrest_stanza::n1 (took 1.181454868s)",
+                          "timestamp": "2025-06-18T17:54:03Z"
+                        }
+                      ],
+                      "last_entry_id": "0197842d-303b-7251-b814-6d12c98e7d25",
+                      "scope": "database",
+                      "task_id": "0197842c-7c4f-7a8c-829e-7405c2a41c8c",
+                      "task_status": "completed"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_input: Bad Request response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "message": "A longer description of the error.",
+                  "name": "error_name"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: Not Found response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "message": "A longer description of the error.",
+                  "name": "error_name"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "cluster_not_initialized: Conflict response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "message": "A longer description of the error.",
+                  "name": "error_name"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "server_error: Internal Server Error response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "message": "A longer description of the error.",
+                  "name": "error_name"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Unexpected error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIError"
+                },
+                "example": {
+                  "message": "A longer description of the error.",
+                  "name": "error_name"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/databases": {
       "get": {
         "tags": [
@@ -5460,15 +5980,16 @@
           {
             "name": "scope",
             "in": "query",
-            "description": "Optional scope to filter tasks (database or host).",
+            "description": "Optional scope to filter tasks (database, host or cluster).",
             "allowEmptyValue": true,
             "schema": {
               "type": "string",
-              "description": "Optional scope to filter tasks (database or host).",
+              "description": "Optional scope to filter tasks (database, host or cluster).",
               "example": "database",
               "enum": [
                 "database",
-                "host"
+                "host",
+                "cluster"
               ]
             },
             "example": "database"
@@ -5852,6 +6373,29 @@
                 "s3_key_secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
                 "s3_region": "us-east-1",
                 "type": "s3"
+              },
+              {
+                "azure_account": "pgedge-backups",
+                "azure_container": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
+                "azure_endpoint": "blob.core.usgovcloudapi.net",
+                "azure_key": "YXpLZXk=",
+                "base_path": "/backups",
+                "custom_options": {
+                  "s3-kms-key-id": "1234abcd-12ab-34cd-56ef-1234567890ab",
+                  "storage-upload-chunk-size": "5MiB"
+                },
+                "gcs_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
+                "gcs_endpoint": "localhost",
+                "gcs_key": "ZXhhbXBsZSBnY3Mga2V5Cg==",
+                "id": "f6b84a99-5e91-4203-be1e-131fe82e5984",
+                "retention_full": 2,
+                "retention_full_type": "count",
+                "s3_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
+                "s3_endpoint": "s3.us-east-1.amazonaws.com",
+                "s3_key": "AKIAIOSFODNN7EXAMPLE",
+                "s3_key_secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+                "s3_region": "us-east-1",
+                "type": "s3"
               }
             ],
             "minItems": 1
@@ -5984,7 +6528,7 @@
             },
             "additionalProperties": {
               "type": "string",
-              "example": "Natus qui veniam exercitationem placeat temporibus."
+              "example": "Qui natus qui."
             }
           },
           "backup_options": {
@@ -5995,7 +6539,7 @@
             },
             "additionalProperties": {
               "type": "string",
-              "example": "Facilis repudiandae ab sed exercitationem."
+              "example": "Exercitationem placeat temporibus aut facilis repudiandae."
             }
           },
           "type": {
@@ -6067,7 +6611,7 @@
             },
             "additionalProperties": {
               "type": "string",
-              "example": "Aut doloribus rem culpa ullam minus dolore."
+              "example": "Accusamus alias ipsa qui."
             }
           },
           "gcs_bucket": {
@@ -6657,7 +7201,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "example": "o47",
+              "example": "477",
               "minLength": 3,
               "maxLength": 128
             },
@@ -6709,7 +7253,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "example": "Itaque placeat."
+              "example": "Rerum animi et itaque placeat placeat."
             },
             "description": "Existing server to join",
             "example": [
@@ -7783,48 +8327,6 @@
                   "service_ready": true
                 },
                 "updated_at": "2025-01-28T10:05:00Z"
-              },
-              {
-                "created_at": "2025-01-28T10:00:00Z",
-                "database_id": "76f9b8c0-4958-11f0-a489-3bb29577c696",
-                "error": "failed to start container: image not found",
-                "host_id": "host-1",
-                "service_id": "mcp-server",
-                "service_instance_id": "mcp-server-host-1",
-                "state": "running",
-                "status": {
-                  "addresses": [
-                    "10.24.34.2",
-                    "i-0123456789abcdef.ec2.internal"
-                  ],
-                  "container_id": "a1b2c3d4e5f6",
-                  "health_check": {
-                    "checked_at": "2025-01-28T10:00:00Z",
-                    "message": "Connection refused",
-                    "status": "healthy"
-                  },
-                  "image_version": "1.0.0",
-                  "last_health_at": "2025-01-28T10:00:00Z",
-                  "ports": [
-                    {
-                      "container_port": 8080,
-                      "host_port": 8080,
-                      "name": "web-client"
-                    },
-                    {
-                      "container_port": 8080,
-                      "host_port": 8080,
-                      "name": "web-client"
-                    },
-                    {
-                      "container_port": 8080,
-                      "host_port": 8080,
-                      "name": "web-client"
-                    }
-                  ],
-                  "service_ready": true
-                },
-                "updated_at": "2025-01-28T10:05:00Z"
               }
             ]
           },
@@ -7834,7 +8336,7 @@
           "state": {
             "type": "string",
             "description": "Current state of the database.",
-            "example": "degraded",
+            "example": "modifying",
             "enum": [
               "creating",
               "modifying",
@@ -9912,7 +10414,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "example": "Qui ut et."
+              "example": "Illo dolore."
             },
             "description": "Optional ordered list of database node names. When set, the service's database connection includes only the listed nodes in the specified order.",
             "example": [
@@ -10023,8 +10525,6 @@
             },
             "description": "The IDs of the hosts that should run this node. When multiple hosts are specified, one host will chosen as a primary, and the others will be read replicas.",
             "example": [
-              "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
-              "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
               "de3b1388-1f0c-42f1-a86c-59ab72f255ec"
             ],
             "minItems": 1
@@ -10056,7 +10556,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "example": "Non quae."
+              "example": "Recusandae nihil qui non."
             },
             "description": "Additional pg_hba.conf entries for this particular node, one rule per array element. Prepended to the database-level pg_hba_conf entries, so node entries take first-match priority. Entries are inserted between control-plane's system-user rules and its catch-all, and cannot affect control-plane-internal connectivity.",
             "example": [
@@ -10067,7 +10567,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "example": "Ea omnis ut dolor dolorem impedit laudantium."
+              "example": "Sint ea omnis ut."
             },
             "description": "Additional pg_ident.conf entries for this particular node, one mapping per array element. Prepended to the database-level pg_ident_conf entries.",
             "example": [
@@ -10108,6 +10608,29 @@
         "example": {
           "backup_config": {
             "repositories": [
+              {
+                "azure_account": "pgedge-backups",
+                "azure_container": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
+                "azure_endpoint": "blob.core.usgovcloudapi.net",
+                "azure_key": "YXpLZXk=",
+                "base_path": "/backups",
+                "custom_options": {
+                  "s3-kms-key-id": "1234abcd-12ab-34cd-56ef-1234567890ab",
+                  "storage-upload-chunk-size": "5MiB"
+                },
+                "gcs_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
+                "gcs_endpoint": "localhost",
+                "gcs_key": "ZXhhbXBsZSBnY3Mga2V5Cg==",
+                "id": "f6b84a99-5e91-4203-be1e-131fe82e5984",
+                "retention_full": 2,
+                "retention_full_type": "count",
+                "s3_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
+                "s3_endpoint": "s3.us-east-1.amazonaws.com",
+                "s3_key": "AKIAIOSFODNN7EXAMPLE",
+                "s3_key_secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+                "s3_region": "us-east-1",
+                "type": "s3"
+              },
               {
                 "azure_account": "pgedge-backups",
                 "azure_container": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
@@ -10233,7 +10756,7 @@
                   "host_path": "/Users/user/backups/host"
                 }
               ],
-              "image": "Animi recusandae."
+              "image": "Qui quam sint iure eum ducimus quia."
             }
           },
           "patroni_port": 8888,
@@ -10307,6 +10830,8 @@
             },
             "description": "The IDs of the hosts that should run this node. When multiple hosts are specified, one host will chosen as a primary, and the others will be read replicas.",
             "example": [
+              "76f9b8c0-4958-11f0-a489-3bb29577c696",
+              "76f9b8c0-4958-11f0-a489-3bb29577c696",
               "76f9b8c0-4958-11f0-a489-3bb29577c696"
             ],
             "minItems": 1
@@ -10338,7 +10863,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "example": "Sapiente neque doloribus consequatur voluptatibus sed."
+              "example": "Neque doloribus consequatur voluptatibus sed et nisi."
             },
             "description": "Additional pg_hba.conf entries for this particular node, one rule per array element. Prepended to the database-level pg_hba_conf entries, so node entries take first-match priority. Entries are inserted between control-plane's system-user rules and its catch-all, and cannot affect control-plane-internal connectivity.",
             "example": [
@@ -10349,7 +10874,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "example": "Nisi nihil corporis perspiciatis et."
+              "example": "Corporis perspiciatis et veniam blanditiis."
             },
             "description": "Additional pg_ident.conf entries for this particular node, one mapping per array element. Prepended to the database-level pg_ident_conf entries.",
             "example": [
@@ -10642,7 +11167,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "example": "Distinctio sed amet rem voluptas qui."
+              "example": "Voluptas qui."
             },
             "description": "Additional pg_hba.conf entries for this particular node, one rule per array element. Prepended to the database-level pg_hba_conf entries, so node entries take first-match priority. Entries are inserted between control-plane's system-user rules and its catch-all, and cannot affect control-plane-internal connectivity.",
             "example": [
@@ -12357,7 +12882,7 @@
                   "CREATEDB",
                   "CREATEROLE"
                 ],
-                "db_owner": false,
+                "db_owner": true,
                 "password": "secret",
                 "roles": [
                   "pg_read_all_data"
@@ -12370,7 +12895,7 @@
                   "CREATEDB",
                   "CREATEROLE"
                 ],
-                "db_owner": false,
+                "db_owner": true,
                 "password": "secret",
                 "roles": [
                   "pg_read_all_data"
@@ -12383,7 +12908,7 @@
                   "CREATEDB",
                   "CREATEROLE"
                 ],
-                "db_owner": false,
+                "db_owner": true,
                 "password": "secret",
                 "roles": [
                   "pg_read_all_data"
@@ -12457,6 +12982,29 @@
                       "s3_key_secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
                       "s3_region": "us-east-1",
                       "type": "s3"
+                    },
+                    {
+                      "azure_account": "pgedge-backups",
+                      "azure_container": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
+                      "azure_endpoint": "blob.core.usgovcloudapi.net",
+                      "azure_key": "YXpLZXk=",
+                      "base_path": "/backups",
+                      "custom_options": {
+                        "s3-kms-key-id": "1234abcd-12ab-34cd-56ef-1234567890ab",
+                        "storage-upload-chunk-size": "5MiB"
+                      },
+                      "gcs_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
+                      "gcs_endpoint": "localhost",
+                      "gcs_key": "ZXhhbXBsZSBnY3Mga2V5Cg==",
+                      "id": "f6b84a99-5e91-4203-be1e-131fe82e5984",
+                      "retention_full": 2,
+                      "retention_full_type": "count",
+                      "s3_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
+                      "s3_endpoint": "s3.us-east-1.amazonaws.com",
+                      "s3_key": "AKIAIOSFODNN7EXAMPLE",
+                      "s3_key_secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+                      "s3_region": "us-east-1",
+                      "type": "s3"
                     }
                   ],
                   "schedules": [
@@ -12479,8 +13027,6 @@
                 },
                 "cpus": "500m",
                 "host_ids": [
-                  "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
-                  "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
                   "de3b1388-1f0c-42f1-a86c-59ab72f255ec"
                 ],
                 "memory": "500M",
@@ -12537,7 +13083,7 @@
                         "host_path": "/Users/user/backups/host"
                       }
                     ],
-                    "image": "Animi recusandae."
+                    "image": "Qui quam sint iure eum ducimus quia."
                   }
                 },
                 "patroni_port": 8888,
@@ -12632,6 +13178,29 @@
                       "s3_key_secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
                       "s3_region": "us-east-1",
                       "type": "s3"
+                    },
+                    {
+                      "azure_account": "pgedge-backups",
+                      "azure_container": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
+                      "azure_endpoint": "blob.core.usgovcloudapi.net",
+                      "azure_key": "YXpLZXk=",
+                      "base_path": "/backups",
+                      "custom_options": {
+                        "s3-kms-key-id": "1234abcd-12ab-34cd-56ef-1234567890ab",
+                        "storage-upload-chunk-size": "5MiB"
+                      },
+                      "gcs_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
+                      "gcs_endpoint": "localhost",
+                      "gcs_key": "ZXhhbXBsZSBnY3Mga2V5Cg==",
+                      "id": "f6b84a99-5e91-4203-be1e-131fe82e5984",
+                      "retention_full": 2,
+                      "retention_full_type": "count",
+                      "s3_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
+                      "s3_endpoint": "s3.us-east-1.amazonaws.com",
+                      "s3_key": "AKIAIOSFODNN7EXAMPLE",
+                      "s3_key_secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+                      "s3_region": "us-east-1",
+                      "type": "s3"
                     }
                   ],
                   "schedules": [
@@ -12654,8 +13223,6 @@
                 },
                 "cpus": "500m",
                 "host_ids": [
-                  "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
-                  "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
                   "de3b1388-1f0c-42f1-a86c-59ab72f255ec"
                 ],
                 "memory": "500M",
@@ -12712,7 +13279,7 @@
                         "host_path": "/Users/user/backups/host"
                       }
                     ],
-                    "image": "Animi recusandae."
+                    "image": "Qui quam sint iure eum ducimus quia."
                   }
                 },
                 "patroni_port": 8888,
@@ -12778,7 +13345,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "example": "Velit et labore in dolor quisquam placeat."
+              "example": "Qui quam id."
             },
             "description": "Additional pg_hba.conf entries, one rule per array element. Inserted between control-plane's system-user rules and its catch-all, so they cannot affect control-plane-internal connectivity (Patroni, replication, health checks). Node-level pg_hba_conf entries are prepended to these.",
             "example": [
@@ -12790,7 +13357,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "example": "Eos molestiae voluptates laborum."
+              "example": "Velit et labore in dolor quisquam placeat."
             },
             "description": "Additional pg_ident.conf entries, one mapping per array element. Purely additive; control-plane writes no pg_ident entries of its own. The primary use case is cert auth with map= translating certificate CNs to PostgreSQL usernames.",
             "example": [
@@ -12849,6 +13416,8 @@
                   "target_session_attrs": "primary"
                 },
                 "host_ids": [
+                  "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
+                  "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
                   "de3b1388-1f0c-42f1-a86c-59ab72f255ec"
                 ],
                 "memory": "512M",
@@ -12904,7 +13473,7 @@
                         "host_path": "/Users/user/backups/host"
                       }
                     ],
-                    "image": "Animi recusandae."
+                    "image": "Qui quam sint iure eum ducimus quia."
                   }
                 },
                 "port": 0,
@@ -12928,6 +13497,8 @@
                   "target_session_attrs": "primary"
                 },
                 "host_ids": [
+                  "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
+                  "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
                   "de3b1388-1f0c-42f1-a86c-59ab72f255ec"
                 ],
                 "memory": "512M",
@@ -12983,7 +13554,7 @@
                         "host_path": "/Users/user/backups/host"
                       }
                     ],
-                    "image": "Animi recusandae."
+                    "image": "Qui quam sint iure eum ducimus quia."
                   }
                 },
                 "port": 0,
@@ -13007,6 +13578,8 @@
                   "target_session_attrs": "primary"
                 },
                 "host_ids": [
+                  "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
+                  "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
                   "de3b1388-1f0c-42f1-a86c-59ab72f255ec"
                 ],
                 "memory": "512M",
@@ -13062,7 +13635,7 @@
                         "host_path": "/Users/user/backups/host"
                       }
                     ],
-                    "image": "Animi recusandae."
+                    "image": "Qui quam sint iure eum ducimus quia."
                   }
                 },
                 "port": 0,
@@ -13082,6 +13655,29 @@
         "example": {
           "backup_config": {
             "repositories": [
+              {
+                "azure_account": "pgedge-backups",
+                "azure_container": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
+                "azure_endpoint": "blob.core.usgovcloudapi.net",
+                "azure_key": "YXpLZXk=",
+                "base_path": "/backups",
+                "custom_options": {
+                  "s3-kms-key-id": "1234abcd-12ab-34cd-56ef-1234567890ab",
+                  "storage-upload-chunk-size": "5MiB"
+                },
+                "gcs_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
+                "gcs_endpoint": "localhost",
+                "gcs_key": "ZXhhbXBsZSBnY3Mga2V5Cg==",
+                "id": "f6b84a99-5e91-4203-be1e-131fe82e5984",
+                "retention_full": 2,
+                "retention_full_type": "count",
+                "s3_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
+                "s3_endpoint": "s3.us-east-1.amazonaws.com",
+                "s3_key": "AKIAIOSFODNN7EXAMPLE",
+                "s3_key_secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+                "s3_region": "us-east-1",
+                "type": "s3"
+              },
               {
                 "azure_account": "pgedge-backups",
                 "azure_container": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
@@ -13156,7 +13752,7 @@
                 "CREATEDB",
                 "CREATEROLE"
               ],
-              "db_owner": false,
+              "db_owner": true,
               "password": "secret",
               "roles": [
                 "pg_read_all_data"
@@ -13169,7 +13765,7 @@
                 "CREATEDB",
                 "CREATEROLE"
               ],
-              "db_owner": false,
+              "db_owner": true,
               "password": "secret",
               "roles": [
                 "pg_read_all_data"
@@ -13182,7 +13778,7 @@
                 "CREATEDB",
                 "CREATEROLE"
               ],
-              "db_owner": false,
+              "db_owner": true,
               "password": "secret",
               "roles": [
                 "pg_read_all_data"
@@ -13203,6 +13799,29 @@
             {
               "backup_config": {
                 "repositories": [
+                  {
+                    "azure_account": "pgedge-backups",
+                    "azure_container": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
+                    "azure_endpoint": "blob.core.usgovcloudapi.net",
+                    "azure_key": "YXpLZXk=",
+                    "base_path": "/backups",
+                    "custom_options": {
+                      "s3-kms-key-id": "1234abcd-12ab-34cd-56ef-1234567890ab",
+                      "storage-upload-chunk-size": "5MiB"
+                    },
+                    "gcs_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
+                    "gcs_endpoint": "localhost",
+                    "gcs_key": "ZXhhbXBsZSBnY3Mga2V5Cg==",
+                    "id": "f6b84a99-5e91-4203-be1e-131fe82e5984",
+                    "retention_full": 2,
+                    "retention_full_type": "count",
+                    "s3_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
+                    "s3_endpoint": "s3.us-east-1.amazonaws.com",
+                    "s3_key": "AKIAIOSFODNN7EXAMPLE",
+                    "s3_key_secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+                    "s3_region": "us-east-1",
+                    "type": "s3"
+                  },
                   {
                     "azure_account": "pgedge-backups",
                     "azure_container": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
@@ -13270,8 +13889,6 @@
               },
               "cpus": "500m",
               "host_ids": [
-                "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
-                "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
                 "de3b1388-1f0c-42f1-a86c-59ab72f255ec"
               ],
               "memory": "500M",
@@ -13328,7 +13945,7 @@
                       "host_path": "/Users/user/backups/host"
                     }
                   ],
-                  "image": "Animi recusandae."
+                  "image": "Qui quam sint iure eum ducimus quia."
                 }
               },
               "patroni_port": 8888,
@@ -13423,6 +14040,29 @@
                     "s3_key_secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
                     "s3_region": "us-east-1",
                     "type": "s3"
+                  },
+                  {
+                    "azure_account": "pgedge-backups",
+                    "azure_container": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
+                    "azure_endpoint": "blob.core.usgovcloudapi.net",
+                    "azure_key": "YXpLZXk=",
+                    "base_path": "/backups",
+                    "custom_options": {
+                      "s3-kms-key-id": "1234abcd-12ab-34cd-56ef-1234567890ab",
+                      "storage-upload-chunk-size": "5MiB"
+                    },
+                    "gcs_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
+                    "gcs_endpoint": "localhost",
+                    "gcs_key": "ZXhhbXBsZSBnY3Mga2V5Cg==",
+                    "id": "f6b84a99-5e91-4203-be1e-131fe82e5984",
+                    "retention_full": 2,
+                    "retention_full_type": "count",
+                    "s3_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
+                    "s3_endpoint": "s3.us-east-1.amazonaws.com",
+                    "s3_key": "AKIAIOSFODNN7EXAMPLE",
+                    "s3_key_secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+                    "s3_region": "us-east-1",
+                    "type": "s3"
                   }
                 ],
                 "schedules": [
@@ -13445,8 +14085,6 @@
               },
               "cpus": "500m",
               "host_ids": [
-                "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
-                "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
                 "de3b1388-1f0c-42f1-a86c-59ab72f255ec"
               ],
               "memory": "500M",
@@ -13503,7 +14141,7 @@
                       "host_path": "/Users/user/backups/host"
                     }
                   ],
-                  "image": "Animi recusandae."
+                  "image": "Qui quam sint iure eum ducimus quia."
                 }
               },
               "patroni_port": 8888,
@@ -13603,7 +14241,7 @@
                   "host_path": "/Users/user/backups/host"
                 }
               ],
-              "image": "Animi recusandae."
+              "image": "Qui quam sint iure eum ducimus quia."
             }
           },
           "patroni_port": 8888,
@@ -13676,6 +14314,8 @@
                 "target_session_attrs": "primary"
               },
               "host_ids": [
+                "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
+                "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
                 "de3b1388-1f0c-42f1-a86c-59ab72f255ec"
               ],
               "memory": "512M",
@@ -13731,7 +14371,7 @@
                       "host_path": "/Users/user/backups/host"
                     }
                   ],
-                  "image": "Animi recusandae."
+                  "image": "Qui quam sint iure eum ducimus quia."
                 }
               },
               "port": 0,
@@ -13755,6 +14395,8 @@
                 "target_session_attrs": "primary"
               },
               "host_ids": [
+                "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
+                "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
                 "de3b1388-1f0c-42f1-a86c-59ab72f255ec"
               ],
               "memory": "512M",
@@ -13810,7 +14452,7 @@
                       "host_path": "/Users/user/backups/host"
                     }
                   ],
-                  "image": "Animi recusandae."
+                  "image": "Qui quam sint iure eum ducimus quia."
                 }
               },
               "port": 0,
@@ -13834,6 +14476,8 @@
                 "target_session_attrs": "primary"
               },
               "host_ids": [
+                "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
+                "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
                 "de3b1388-1f0c-42f1-a86c-59ab72f255ec"
               ],
               "memory": "512M",
@@ -13889,7 +14533,7 @@
                       "host_path": "/Users/user/backups/host"
                     }
                   ],
-                  "image": "Animi recusandae."
+                  "image": "Qui quam sint iure eum ducimus quia."
                 }
               },
               "port": 0,
@@ -13913,6 +14557,8 @@
                 "target_session_attrs": "primary"
               },
               "host_ids": [
+                "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
+                "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
                 "de3b1388-1f0c-42f1-a86c-59ab72f255ec"
               ],
               "memory": "512M",
@@ -13968,7 +14614,7 @@
                       "host_path": "/Users/user/backups/host"
                     }
                   ],
-                  "image": "Animi recusandae."
+                  "image": "Qui quam sint iure eum ducimus quia."
                 }
               },
               "port": 0,
@@ -14285,7 +14931,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "example": "Optio accusantium."
+              "example": "Eos voluptatibus sunt deserunt sapiente."
             },
             "description": "Additional pg_hba.conf entries, one rule per array element. Inserted between control-plane's system-user rules and its catch-all, so they cannot affect control-plane-internal connectivity (Patroni, replication, health checks). Node-level pg_hba_conf entries are prepended to these.",
             "example": [
@@ -14297,7 +14943,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "example": "Voluptatibus sunt deserunt sapiente doloribus est."
+              "example": "Est temporibus molestias officiis sint."
             },
             "description": "Additional pg_ident.conf entries, one mapping per array element. Purely additive; control-plane writes no pg_ident entries of its own. The primary use case is cert auth with map= translating certificate CNs to PostgreSQL usernames.",
             "example": [
@@ -14730,402 +15376,6 @@
           },
           "memory": "500M",
           "nodes": [
-            {
-              "backup_config": {
-                "repositories": [
-                  {
-                    "azure_account": "pgedge-backups",
-                    "azure_container": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                    "azure_endpoint": "blob.core.usgovcloudapi.net",
-                    "azure_key": "YXpLZXk=",
-                    "base_path": "/backups",
-                    "custom_options": {
-                      "s3-kms-key-id": "1234abcd-12ab-34cd-56ef-1234567890ab",
-                      "storage-upload-chunk-size": "5MiB"
-                    },
-                    "gcs_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                    "gcs_endpoint": "localhost",
-                    "gcs_key": "ZXhhbXBsZSBnY3Mga2V5Cg==",
-                    "id": "76f9b8c0-4958-11f0-a489-3bb29577c696",
-                    "retention_full": 2,
-                    "retention_full_type": "count",
-                    "s3_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                    "s3_endpoint": "s3.us-east-1.amazonaws.com",
-                    "s3_key": "AKIAIOSFODNN7EXAMPLE",
-                    "s3_key_secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-                    "s3_region": "us-east-1",
-                    "type": "s3"
-                  },
-                  {
-                    "azure_account": "pgedge-backups",
-                    "azure_container": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                    "azure_endpoint": "blob.core.usgovcloudapi.net",
-                    "azure_key": "YXpLZXk=",
-                    "base_path": "/backups",
-                    "custom_options": {
-                      "s3-kms-key-id": "1234abcd-12ab-34cd-56ef-1234567890ab",
-                      "storage-upload-chunk-size": "5MiB"
-                    },
-                    "gcs_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                    "gcs_endpoint": "localhost",
-                    "gcs_key": "ZXhhbXBsZSBnY3Mga2V5Cg==",
-                    "id": "76f9b8c0-4958-11f0-a489-3bb29577c696",
-                    "retention_full": 2,
-                    "retention_full_type": "count",
-                    "s3_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                    "s3_endpoint": "s3.us-east-1.amazonaws.com",
-                    "s3_key": "AKIAIOSFODNN7EXAMPLE",
-                    "s3_key_secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-                    "s3_region": "us-east-1",
-                    "type": "s3"
-                  },
-                  {
-                    "azure_account": "pgedge-backups",
-                    "azure_container": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                    "azure_endpoint": "blob.core.usgovcloudapi.net",
-                    "azure_key": "YXpLZXk=",
-                    "base_path": "/backups",
-                    "custom_options": {
-                      "s3-kms-key-id": "1234abcd-12ab-34cd-56ef-1234567890ab",
-                      "storage-upload-chunk-size": "5MiB"
-                    },
-                    "gcs_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                    "gcs_endpoint": "localhost",
-                    "gcs_key": "ZXhhbXBsZSBnY3Mga2V5Cg==",
-                    "id": "76f9b8c0-4958-11f0-a489-3bb29577c696",
-                    "retention_full": 2,
-                    "retention_full_type": "count",
-                    "s3_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                    "s3_endpoint": "s3.us-east-1.amazonaws.com",
-                    "s3_key": "AKIAIOSFODNN7EXAMPLE",
-                    "s3_key_secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-                    "s3_region": "us-east-1",
-                    "type": "s3"
-                  }
-                ],
-                "schedules": [
-                  {
-                    "cron_expression": "0 6 * * ?",
-                    "id": "daily-full-backup",
-                    "type": "full"
-                  },
-                  {
-                    "cron_expression": "0 6 * * ?",
-                    "id": "daily-full-backup",
-                    "type": "full"
-                  },
-                  {
-                    "cron_expression": "0 6 * * ?",
-                    "id": "daily-full-backup",
-                    "type": "full"
-                  }
-                ]
-              },
-              "cpus": "500m",
-              "host_ids": [
-                "76f9b8c0-4958-11f0-a489-3bb29577c696",
-                "76f9b8c0-4958-11f0-a489-3bb29577c696",
-                "76f9b8c0-4958-11f0-a489-3bb29577c696"
-              ],
-              "memory": "500M",
-              "name": "n1",
-              "orchestrator_opts": {
-                "swarm": {
-                  "extra_labels": {
-                    "traefik.enable": "true",
-                    "traefik.tcp.routers.mydb.rule": "HostSNI(`mydb.example.com`)"
-                  },
-                  "extra_networks": [
-                    {
-                      "aliases": [
-                        "pg-db",
-                        "db-alias"
-                      ],
-                      "driver_opts": {
-                        "com.docker.network.endpoint.expose": "true"
-                      },
-                      "id": "traefik-public"
-                    },
-                    {
-                      "aliases": [
-                        "pg-db",
-                        "db-alias"
-                      ],
-                      "driver_opts": {
-                        "com.docker.network.endpoint.expose": "true"
-                      },
-                      "id": "traefik-public"
-                    },
-                    {
-                      "aliases": [
-                        "pg-db",
-                        "db-alias"
-                      ],
-                      "driver_opts": {
-                        "com.docker.network.endpoint.expose": "true"
-                      },
-                      "id": "traefik-public"
-                    }
-                  ],
-                  "extra_volumes": [
-                    {
-                      "destination_path": "/backups/container",
-                      "host_path": "/Users/user/backups/host"
-                    },
-                    {
-                      "destination_path": "/backups/container",
-                      "host_path": "/Users/user/backups/host"
-                    },
-                    {
-                      "destination_path": "/backups/container",
-                      "host_path": "/Users/user/backups/host"
-                    }
-                  ],
-                  "image": "Reprehenderit atque aliquid."
-                }
-              },
-              "patroni_port": 8888,
-              "pg_hba_conf": [
-                "host example myapp_user 10.0.0.0/8 scram-sha-256"
-              ],
-              "pg_ident_conf": [
-                "ssl_users  CN=alice,O=example  alice"
-              ],
-              "port": 5432,
-              "postgres_version": "17.6",
-              "postgresql_conf": {
-                "max_connections": 1000
-              },
-              "restore_config": {
-                "repository": {
-                  "azure_account": "pgedge-backups",
-                  "azure_container": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                  "azure_endpoint": "blob.core.usgovcloudapi.net",
-                  "azure_key": "YXpLZXk=",
-                  "base_path": "/backups",
-                  "custom_options": {
-                    "s3-kms-key-id": "1234abcd-12ab-34cd-56ef-1234567890ab"
-                  },
-                  "gcs_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                  "gcs_endpoint": "localhost",
-                  "gcs_key": "ZXhhbXBsZSBnY3Mga2V5Cg==",
-                  "id": "76f9b8c0-4958-11f0-a489-3bb29577c696",
-                  "s3_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                  "s3_endpoint": "s3.us-east-1.amazonaws.com",
-                  "s3_key": "AKIAIOSFODNN7EXAMPLE",
-                  "s3_key_secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-                  "s3_region": "us-east-1",
-                  "type": "s3"
-                },
-                "restore_options": {
-                  "set": "20250505-153628F",
-                  "target": "123456",
-                  "type": "xid"
-                },
-                "source_database_id": "76f9b8c0-4958-11f0-a489-3bb29577c696",
-                "source_database_name": "northwind",
-                "source_node_name": "n1"
-              },
-              "source_node": "n1"
-            },
-            {
-              "backup_config": {
-                "repositories": [
-                  {
-                    "azure_account": "pgedge-backups",
-                    "azure_container": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                    "azure_endpoint": "blob.core.usgovcloudapi.net",
-                    "azure_key": "YXpLZXk=",
-                    "base_path": "/backups",
-                    "custom_options": {
-                      "s3-kms-key-id": "1234abcd-12ab-34cd-56ef-1234567890ab",
-                      "storage-upload-chunk-size": "5MiB"
-                    },
-                    "gcs_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                    "gcs_endpoint": "localhost",
-                    "gcs_key": "ZXhhbXBsZSBnY3Mga2V5Cg==",
-                    "id": "76f9b8c0-4958-11f0-a489-3bb29577c696",
-                    "retention_full": 2,
-                    "retention_full_type": "count",
-                    "s3_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                    "s3_endpoint": "s3.us-east-1.amazonaws.com",
-                    "s3_key": "AKIAIOSFODNN7EXAMPLE",
-                    "s3_key_secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-                    "s3_region": "us-east-1",
-                    "type": "s3"
-                  },
-                  {
-                    "azure_account": "pgedge-backups",
-                    "azure_container": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                    "azure_endpoint": "blob.core.usgovcloudapi.net",
-                    "azure_key": "YXpLZXk=",
-                    "base_path": "/backups",
-                    "custom_options": {
-                      "s3-kms-key-id": "1234abcd-12ab-34cd-56ef-1234567890ab",
-                      "storage-upload-chunk-size": "5MiB"
-                    },
-                    "gcs_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                    "gcs_endpoint": "localhost",
-                    "gcs_key": "ZXhhbXBsZSBnY3Mga2V5Cg==",
-                    "id": "76f9b8c0-4958-11f0-a489-3bb29577c696",
-                    "retention_full": 2,
-                    "retention_full_type": "count",
-                    "s3_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                    "s3_endpoint": "s3.us-east-1.amazonaws.com",
-                    "s3_key": "AKIAIOSFODNN7EXAMPLE",
-                    "s3_key_secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-                    "s3_region": "us-east-1",
-                    "type": "s3"
-                  },
-                  {
-                    "azure_account": "pgedge-backups",
-                    "azure_container": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                    "azure_endpoint": "blob.core.usgovcloudapi.net",
-                    "azure_key": "YXpLZXk=",
-                    "base_path": "/backups",
-                    "custom_options": {
-                      "s3-kms-key-id": "1234abcd-12ab-34cd-56ef-1234567890ab",
-                      "storage-upload-chunk-size": "5MiB"
-                    },
-                    "gcs_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                    "gcs_endpoint": "localhost",
-                    "gcs_key": "ZXhhbXBsZSBnY3Mga2V5Cg==",
-                    "id": "76f9b8c0-4958-11f0-a489-3bb29577c696",
-                    "retention_full": 2,
-                    "retention_full_type": "count",
-                    "s3_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                    "s3_endpoint": "s3.us-east-1.amazonaws.com",
-                    "s3_key": "AKIAIOSFODNN7EXAMPLE",
-                    "s3_key_secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-                    "s3_region": "us-east-1",
-                    "type": "s3"
-                  }
-                ],
-                "schedules": [
-                  {
-                    "cron_expression": "0 6 * * ?",
-                    "id": "daily-full-backup",
-                    "type": "full"
-                  },
-                  {
-                    "cron_expression": "0 6 * * ?",
-                    "id": "daily-full-backup",
-                    "type": "full"
-                  },
-                  {
-                    "cron_expression": "0 6 * * ?",
-                    "id": "daily-full-backup",
-                    "type": "full"
-                  }
-                ]
-              },
-              "cpus": "500m",
-              "host_ids": [
-                "76f9b8c0-4958-11f0-a489-3bb29577c696",
-                "76f9b8c0-4958-11f0-a489-3bb29577c696",
-                "76f9b8c0-4958-11f0-a489-3bb29577c696"
-              ],
-              "memory": "500M",
-              "name": "n1",
-              "orchestrator_opts": {
-                "swarm": {
-                  "extra_labels": {
-                    "traefik.enable": "true",
-                    "traefik.tcp.routers.mydb.rule": "HostSNI(`mydb.example.com`)"
-                  },
-                  "extra_networks": [
-                    {
-                      "aliases": [
-                        "pg-db",
-                        "db-alias"
-                      ],
-                      "driver_opts": {
-                        "com.docker.network.endpoint.expose": "true"
-                      },
-                      "id": "traefik-public"
-                    },
-                    {
-                      "aliases": [
-                        "pg-db",
-                        "db-alias"
-                      ],
-                      "driver_opts": {
-                        "com.docker.network.endpoint.expose": "true"
-                      },
-                      "id": "traefik-public"
-                    },
-                    {
-                      "aliases": [
-                        "pg-db",
-                        "db-alias"
-                      ],
-                      "driver_opts": {
-                        "com.docker.network.endpoint.expose": "true"
-                      },
-                      "id": "traefik-public"
-                    }
-                  ],
-                  "extra_volumes": [
-                    {
-                      "destination_path": "/backups/container",
-                      "host_path": "/Users/user/backups/host"
-                    },
-                    {
-                      "destination_path": "/backups/container",
-                      "host_path": "/Users/user/backups/host"
-                    },
-                    {
-                      "destination_path": "/backups/container",
-                      "host_path": "/Users/user/backups/host"
-                    }
-                  ],
-                  "image": "Reprehenderit atque aliquid."
-                }
-              },
-              "patroni_port": 8888,
-              "pg_hba_conf": [
-                "host example myapp_user 10.0.0.0/8 scram-sha-256"
-              ],
-              "pg_ident_conf": [
-                "ssl_users  CN=alice,O=example  alice"
-              ],
-              "port": 5432,
-              "postgres_version": "17.6",
-              "postgresql_conf": {
-                "max_connections": 1000
-              },
-              "restore_config": {
-                "repository": {
-                  "azure_account": "pgedge-backups",
-                  "azure_container": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                  "azure_endpoint": "blob.core.usgovcloudapi.net",
-                  "azure_key": "YXpLZXk=",
-                  "base_path": "/backups",
-                  "custom_options": {
-                    "s3-kms-key-id": "1234abcd-12ab-34cd-56ef-1234567890ab"
-                  },
-                  "gcs_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                  "gcs_endpoint": "localhost",
-                  "gcs_key": "ZXhhbXBsZSBnY3Mga2V5Cg==",
-                  "id": "76f9b8c0-4958-11f0-a489-3bb29577c696",
-                  "s3_bucket": "pgedge-backups-9f81786f-373b-4ff2-afee-e054a06a96f1",
-                  "s3_endpoint": "s3.us-east-1.amazonaws.com",
-                  "s3_key": "AKIAIOSFODNN7EXAMPLE",
-                  "s3_key_secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-                  "s3_region": "us-east-1",
-                  "type": "s3"
-                },
-                "restore_options": {
-                  "set": "20250505-153628F",
-                  "target": "123456",
-                  "type": "xid"
-                },
-                "source_database_id": "76f9b8c0-4958-11f0-a489-3bb29577c696",
-                "source_database_name": "northwind",
-                "source_node_name": "n1"
-              },
-              "source_node": "n1"
-            },
             {
               "backup_config": {
                 "repositories": [
@@ -26810,7 +27060,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "example": "Autem eum et et eius at praesentium."
+              "example": "Eum et et eius at."
             },
             "description": "The attributes to assign to this database user.",
             "example": [
@@ -26823,7 +27073,7 @@
           "db_owner": {
             "type": "boolean",
             "description": "If true, this user will be granted database ownership.",
-            "example": false
+            "example": true
           },
           "password": {
             "type": "string",
@@ -26835,7 +27085,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "example": "Dolorem sapiente placeat illo dolore totam accusamus."
+              "example": "Ut dolorem."
             },
             "description": "The roles to assign to this database user.",
             "example": [
@@ -26894,7 +27144,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "example": "Voluptates maxime hic aut omnis magnam."
+              "example": "Magnam aspernatur."
             },
             "description": "The Etcd client endpoint for this cluster member.",
             "example": [
@@ -26910,7 +27160,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "example": "A enim."
+              "example": "Enim sit voluptates maxime hic aut."
             },
             "description": "The Etcd peer endpoint for this cluster member.",
             "example": [
@@ -26940,7 +27190,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "example": "Quia non atque facilis non modi."
+              "example": "At esse ut possimus error eligendi."
             },
             "description": "Optional network-scoped aliases for the container.",
             "example": [
@@ -26957,7 +27207,7 @@
             },
             "additionalProperties": {
               "type": "string",
-              "example": "Illum alias qui et."
+              "example": "Similique sed neque eos rerum quia."
             }
           },
           "id": {
@@ -27039,7 +27289,7 @@
           "candidate_instance_id": "68f50878-44d2-4524-a823-e31bd478706d-n1-689qacsi",
           "database_id": "my-app",
           "node_name": "n1",
-          "skip_validation": false
+          "skip_validation": true
         },
         "required": [
           "database_id",
@@ -27129,7 +27379,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "example": "Consequuntur reprehenderit esse id labore."
+              "example": "Qui quod."
             },
             "description": "The addresses that this host advertises to client applications.",
             "example": [
@@ -27184,7 +27434,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "example": "Veritatis et omnis non."
+              "example": "Consequuntur reprehenderit esse id labore."
             },
             "description": "The addresses that this host advertises to other hosts.",
             "example": [
@@ -27202,11 +27452,6 @@
             },
             "description": "The PgEdge versions supported by this host.",
             "example": [
-              {
-                "postgres_version": "17.6",
-                "spock_version": "5",
-                "stability": "stable"
-              },
               {
                 "postgres_version": "17.6",
                 "spock_version": "5",
@@ -27284,11 +27529,6 @@
               "postgres_version": "17.6",
               "spock_version": "5",
               "stability": "stable"
-            },
-            {
-              "postgres_version": "17.6",
-              "spock_version": "5",
-              "stability": "stable"
             }
           ]
         },
@@ -27338,7 +27578,25 @@
             "type": "object",
             "description": "The status of each component of the host.",
             "example": {
-              "Harum voluptatum nulla commodi quo.": {
+              "Commodi quo.": {
+                "details": {
+                  "alarms": [
+                    "3: NOSPACE"
+                  ]
+                },
+                "error": "failed to connect to etcd",
+                "healthy": false
+              },
+              "Earum illo aut et corporis harum voluptatum.": {
+                "details": {
+                  "alarms": [
+                    "3: NOSPACE"
+                  ]
+                },
+                "error": "failed to connect to etcd",
+                "healthy": false
+              },
+              "Facere eius totam.": {
                 "details": {
                   "alarms": [
                     "3: NOSPACE"
@@ -27371,7 +27629,7 @@
         },
         "example": {
           "components": {
-            "Eius totam dolorem itaque aut aut.": {
+            "Aut aut cupiditate sunt quibusdam quis ipsa.": {
               "details": {
                 "alarms": [
                   "3: NOSPACE"
@@ -27380,7 +27638,7 @@
               "error": "failed to connect to etcd",
               "healthy": false
             },
-            "Nihil facere ad tenetur iure quisquam.": {
+            "Facere ad tenetur iure quisquam.": {
               "details": {
                 "alarms": [
                   "3: NOSPACE"
@@ -27389,7 +27647,7 @@
               "error": "failed to connect to etcd",
               "healthy": false
             },
-            "Sunt quibusdam quis.": {
+            "Veritatis et omnis non.": {
               "details": {
                 "alarms": [
                   "3: NOSPACE"
@@ -27433,7 +27691,7 @@
           "created_at": {
             "type": "string",
             "description": "The time that the instance was created.",
-            "example": "1994-08-08T11:48:05Z",
+            "example": "2001-10-21T23:10:32Z",
             "format": "date-time"
           },
           "error": {
@@ -27486,7 +27744,7 @@
           "updated_at": {
             "type": "string",
             "description": "The time that the instance was last modified.",
-            "example": "1970-10-18T00:04:10Z",
+            "example": "2015-07-28T03:20:17Z",
             "format": "date-time"
           }
         },
@@ -27552,7 +27810,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "example": "Eaque eos quos autem perspiciatis."
+              "example": "Autem perspiciatis odit iusto."
             },
             "description": "The addresses of the host that's running this instance.",
             "example": [
@@ -27605,9 +27863,9 @@
         },
         "description": "Postgres status information for a pgEdge instance.",
         "example": {
-          "patroni_paused": true,
+          "patroni_paused": false,
           "patroni_state": "unknown",
-          "pending_restart": false,
+          "pending_restart": true,
           "role": "primary",
           "version": "18.1"
         }
@@ -27641,6 +27899,11 @@
                 "name": "sub_n1n2",
                 "provider_node": "n2",
                 "status": "down"
+              },
+              {
+                "name": "sub_n1n2",
+                "provider_node": "n2",
+                "status": "down"
               }
             ]
           },
@@ -27654,11 +27917,6 @@
         "example": {
           "read_only": "off",
           "subscriptions": [
-            {
-              "name": "sub_n1n2",
-              "provider_node": "n2",
-              "status": "down"
-            },
             {
               "name": "sub_n1n2",
               "provider_node": "n2",
@@ -27703,6 +27961,56 @@
           "provider_node",
           "name",
           "status"
+        ]
+      },
+      "ListClusterTasksResponse": {
+        "type": "object",
+        "properties": {
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Task"
+            },
+            "description": "The tasks for the cluster.",
+            "example": [
+              {
+                "completed_at": "2025-06-18T16:52:35Z",
+                "created_at": "2025-06-18T16:52:05Z",
+                "database_id": "storefront",
+                "entity_id": "storefront",
+                "scope": "database",
+                "status": "completed",
+                "task_id": "019783f4-75f4-71e7-85a3-c9b96b345d77",
+                "type": "create"
+              },
+              {
+                "completed_at": "2025-06-18T16:52:35Z",
+                "created_at": "2025-06-18T16:52:05Z",
+                "database_id": "storefront",
+                "entity_id": "storefront",
+                "scope": "database",
+                "status": "completed",
+                "task_id": "019783f4-75f4-71e7-85a3-c9b96b345d77",
+                "type": "create"
+              }
+            ]
+          }
+        },
+        "example": {
+          "tasks": [
+            {
+              "completed_at": "2026-12-14T17:54:36Z",
+              "created_at": "2026-12-14T17:24:28Z",
+              "entity_id": "7a3e5b2c-1d4f-4e6a-9b8c-0d1e2f3a4b5c",
+              "scope": "cluster",
+              "status": "completed",
+              "task_id": "019b1e2a-5f6b-7c8d-9e0f-1a2b3c4d5e6f",
+              "type": "rotate_ca"
+            }
+          ]
+        },
+        "required": [
+          "tasks"
         ]
       },
       "ListDatabaseTasksResponse": {
@@ -28670,6 +28978,73 @@
                     "stability": "stable"
                   }
                 ]
+              },
+              {
+                "client_addresses": [
+                  "10.24.34.2",
+                  "i-0123456789abcdef.ec2.internal"
+                ],
+                "cohort": {
+                  "control_available": true,
+                  "member_id": "lah4bsznw6kc0hp7biylmmmll",
+                  "type": "swarm"
+                },
+                "cpus": 4,
+                "data_dir": "/data",
+                "default_pgedge_version": {
+                  "postgres_version": "17.6",
+                  "spock_version": "5",
+                  "stability": "stable"
+                },
+                "etcd_mode": "server",
+                "id": "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
+                "memory": "16GiB",
+                "orchestrator": "swarm",
+                "peer_addresses": [
+                  "10.24.34.2",
+                  "i-0123456789abcdef.ec2.internal"
+                ],
+                "status": {
+                  "components": {
+                    "Enim et voluptatum ex ea dolore.": {
+                      "details": {
+                        "alarms": [
+                          "3: NOSPACE"
+                        ]
+                      },
+                      "error": "failed to connect to etcd",
+                      "healthy": false
+                    },
+                    "Tenetur nostrum repellendus sint qui.": {
+                      "details": {
+                        "alarms": [
+                          "3: NOSPACE"
+                        ]
+                      },
+                      "error": "failed to connect to etcd",
+                      "healthy": false
+                    }
+                  },
+                  "state": "available",
+                  "updated_at": "2021-07-01T12:34:56Z"
+                },
+                "supported_pgedge_versions": [
+                  {
+                    "postgres_version": "17.6",
+                    "spock_version": "5",
+                    "stability": "stable"
+                  },
+                  {
+                    "postgres_version": "17.6",
+                    "spock_version": "5",
+                    "stability": "stable"
+                  },
+                  {
+                    "postgres_version": "17.6",
+                    "spock_version": "5",
+                    "stability": "stable"
+                  }
+                ]
               }
             ]
           }
@@ -28677,6 +29052,140 @@
         "description": "Response containing the list of hosts",
         "example": {
           "hosts": [
+            {
+              "client_addresses": [
+                "10.24.34.2",
+                "i-0123456789abcdef.ec2.internal"
+              ],
+              "cohort": {
+                "control_available": true,
+                "member_id": "lah4bsznw6kc0hp7biylmmmll",
+                "type": "swarm"
+              },
+              "cpus": 4,
+              "data_dir": "/data",
+              "default_pgedge_version": {
+                "postgres_version": "17.6",
+                "spock_version": "5",
+                "stability": "stable"
+              },
+              "etcd_mode": "server",
+              "id": "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
+              "memory": "16GiB",
+              "orchestrator": "swarm",
+              "peer_addresses": [
+                "10.24.34.2",
+                "i-0123456789abcdef.ec2.internal"
+              ],
+              "status": {
+                "components": {
+                  "Enim et voluptatum ex ea dolore.": {
+                    "details": {
+                      "alarms": [
+                        "3: NOSPACE"
+                      ]
+                    },
+                    "error": "failed to connect to etcd",
+                    "healthy": false
+                  },
+                  "Tenetur nostrum repellendus sint qui.": {
+                    "details": {
+                      "alarms": [
+                        "3: NOSPACE"
+                      ]
+                    },
+                    "error": "failed to connect to etcd",
+                    "healthy": false
+                  }
+                },
+                "state": "available",
+                "updated_at": "2021-07-01T12:34:56Z"
+              },
+              "supported_pgedge_versions": [
+                {
+                  "postgres_version": "17.6",
+                  "spock_version": "5",
+                  "stability": "stable"
+                },
+                {
+                  "postgres_version": "17.6",
+                  "spock_version": "5",
+                  "stability": "stable"
+                },
+                {
+                  "postgres_version": "17.6",
+                  "spock_version": "5",
+                  "stability": "stable"
+                }
+              ]
+            },
+            {
+              "client_addresses": [
+                "10.24.34.2",
+                "i-0123456789abcdef.ec2.internal"
+              ],
+              "cohort": {
+                "control_available": true,
+                "member_id": "lah4bsznw6kc0hp7biylmmmll",
+                "type": "swarm"
+              },
+              "cpus": 4,
+              "data_dir": "/data",
+              "default_pgedge_version": {
+                "postgres_version": "17.6",
+                "spock_version": "5",
+                "stability": "stable"
+              },
+              "etcd_mode": "server",
+              "id": "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
+              "memory": "16GiB",
+              "orchestrator": "swarm",
+              "peer_addresses": [
+                "10.24.34.2",
+                "i-0123456789abcdef.ec2.internal"
+              ],
+              "status": {
+                "components": {
+                  "Enim et voluptatum ex ea dolore.": {
+                    "details": {
+                      "alarms": [
+                        "3: NOSPACE"
+                      ]
+                    },
+                    "error": "failed to connect to etcd",
+                    "healthy": false
+                  },
+                  "Tenetur nostrum repellendus sint qui.": {
+                    "details": {
+                      "alarms": [
+                        "3: NOSPACE"
+                      ]
+                    },
+                    "error": "failed to connect to etcd",
+                    "healthy": false
+                  }
+                },
+                "state": "available",
+                "updated_at": "2021-07-01T12:34:56Z"
+              },
+              "supported_pgedge_versions": [
+                {
+                  "postgres_version": "17.6",
+                  "spock_version": "5",
+                  "stability": "stable"
+                },
+                {
+                  "postgres_version": "17.6",
+                  "spock_version": "5",
+                  "stability": "stable"
+                },
+                {
+                  "postgres_version": "17.6",
+                  "spock_version": "5",
+                  "stability": "stable"
+                }
+              ]
+            },
             {
               "client_addresses": [
                 "10.24.34.2",
@@ -28939,7 +29448,7 @@
                 "host_path": "/Users/user/backups/host"
               }
             ],
-            "image": "Animi recusandae."
+            "image": "Qui quam sint iure eum ducimus quia."
           }
         }
       },
@@ -29163,7 +29672,7 @@
             "maxLength": 32,
             "additionalProperties": {
               "type": "string",
-              "example": "Eos aut dignissimos cum voluptate modi consequatur."
+              "example": "Minus dolore eos et sunt culpa animi."
             }
           },
           "source_database_id": {
@@ -29234,7 +29743,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "example": "Error eligendi recusandae similique sed neque eos."
+              "example": "Aut dignissimos cum voluptate modi consequatur."
             },
             "description": "The nodes to restore. Defaults to all nodes if empty or unspecified.",
             "example": [
@@ -29801,7 +30310,7 @@
             },
             "additionalProperties": {
               "type": "string",
-              "example": "Dolor quam aliquid cupiditate."
+              "example": "Rem culpa."
             }
           },
           "gcs_bucket": {
@@ -29905,7 +30414,7 @@
         "type": "array",
         "items": {
           "type": "string",
-          "example": "n",
+          "example": "ol",
           "minLength": 1,
           "maxLength": 1024
         },
@@ -30164,6 +30673,8 @@
             },
             "description": "The IDs of the hosts that should run this service. One service instance will be created per host.",
             "example": [
+              "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
+              "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
               "de3b1388-1f0c-42f1-a86c-59ab72f255ec"
             ],
             "minItems": 1
@@ -30226,6 +30737,7 @@
           },
           "host_ids": [
             "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
+            "de3b1388-1f0c-42f1-a86c-59ab72f255ec",
             "de3b1388-1f0c-42f1-a86c-59ab72f255ec"
           ],
           "memory": "512M",
@@ -30281,7 +30793,7 @@
                   "host_path": "/Users/user/backups/host"
                 }
               ],
-              "image": "Animi recusandae."
+              "image": "Qui quam sint iure eum ducimus quia."
             }
           },
           "port": 0,
@@ -30334,6 +30846,7 @@
             },
             "description": "The IDs of the hosts that should run this service. One service instance will be created per host.",
             "example": [
+              "76f9b8c0-4958-11f0-a489-3bb29577c696",
               "76f9b8c0-4958-11f0-a489-3bb29577c696"
             ],
             "minItems": 1
@@ -31556,7 +32069,7 @@
             },
             "additionalProperties": {
               "type": "string",
-              "example": "Veritatis quo recusandae quibusdam fuga."
+              "example": "Non modi explicabo illum alias qui."
             }
           },
           "extra_networks": {
@@ -31624,7 +32137,7 @@
           "image": {
             "type": "string",
             "description": "User-specified container image override. Bypasses manifest version constraints entirely — the CP will deploy this image without validating it against the version manifest. The CP verifies the image exists in its registry before accepting the spec. Clearing this field causes the CP to fall back to the manifest-resolved image on the next reconcile.",
-            "example": "Repellat quas nostrum eos."
+            "example": "Eius reiciendis accusamus veritatis quo."
           }
         },
         "description": "Docker Swarm-specific options.",
@@ -31679,7 +32192,7 @@
               "host_path": "/Users/user/backups/host"
             }
           ],
-          "image": "Qui ullam qui quam sint iure eum."
+          "image": "Molestiae repellat quas nostrum eos reprehenderit harum."
         }
       },
       "SwitchoverDatabaseNodeRequest": {
@@ -31785,7 +32298,7 @@
           },
           "entity_id": {
             "type": "string",
-            "description": "The entity ID (database_id or host_id) that this task belongs to.",
+            "description": "The entity ID (database_id, host_id or cluster_id) that this task belongs to.",
             "example": "02f1a7db-fca8-4521-b57a-2a375c1ced51"
           },
           "error": {
@@ -31816,11 +32329,12 @@
           },
           "scope": {
             "type": "string",
-            "description": "The scope of the task (database or host).",
+            "description": "The scope of the task (database, host or cluster).",
             "example": "database",
             "enum": [
               "database",
-              "host"
+              "host",
+              "cluster"
             ]
           },
           "status": {
@@ -31878,7 +32392,7 @@
           },
           "entity_id": {
             "type": "string",
-            "description": "The entity ID (database_id or host_id) that this task log belongs to.",
+            "description": "The entity ID (database_id, host_id or cluster_id) that this task log belongs to.",
             "example": "02f1a7db-fca8-4521-b57a-2a375c1ced51"
           },
           "entries": {
@@ -31921,11 +32435,12 @@
           },
           "scope": {
             "type": "string",
-            "description": "The scope of the task (database or host).",
+            "description": "The scope of the task (database, host or cluster).",
             "example": "database",
             "enum": [
               "database",
-              "host"
+              "host",
+              "cluster"
             ]
           },
           "task_id": {

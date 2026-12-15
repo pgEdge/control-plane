@@ -19,6 +19,7 @@ func (s Scope) String() string {
 const (
 	ScopeDatabase Scope = "database"
 	ScopeHost     Scope = "host"
+	ScopeCluster  Scope = "cluster"
 )
 
 type Type string
@@ -94,6 +95,7 @@ type Options struct {
 	NodeName            string    `json:"node_name"`
 	InstanceID          string    `json:"instance_id"`
 	HostID              string    `json:"host_id"`
+	ClusterID           string    `json:"cluster_id"`
 	Type                Type      `json:"type"`
 	WorkflowInstanceID  string    `json:"workflow_id"`
 	WorkflowExecutionID string    `json:"workflow_execution_id"`
@@ -105,6 +107,8 @@ func (o Options) EntityID() string {
 		return o.DatabaseID
 	case ScopeHost:
 		return o.HostID
+	case ScopeCluster:
+		return o.ClusterID
 	default:
 		return ""
 	}
@@ -128,6 +132,10 @@ func (o Options) validate() error {
 	case ScopeHost:
 		if o.HostID == "" {
 			return errors.New("host_id is required for host scope")
+		}
+	case ScopeCluster:
+		if o.ClusterID == "" {
+			return errors.New("cluster_id is required for cluster scope")
 		}
 	default:
 		return fmt.Errorf("invalid scope: %s", o.Scope)

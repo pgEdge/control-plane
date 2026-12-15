@@ -152,6 +152,64 @@ type GetClusterResponseBody struct {
 	Hosts []*HostResponseBody `json:"hosts"`
 }
 
+// ListClusterTasksResponseBody is the type of the "control-plane" service
+// "list-cluster-tasks" endpoint HTTP response body.
+type ListClusterTasksResponseBody struct {
+	// The tasks for the cluster.
+	Tasks []*TaskResponseBody `json:"tasks"`
+}
+
+// GetClusterTaskResponseBody is the type of the "control-plane" service
+// "get-cluster-task" endpoint HTTP response body.
+type GetClusterTaskResponseBody struct {
+	// The parent task ID of the task.
+	ParentID *string `json:"parent_id,omitempty"`
+	// The scope of the task (database, host or cluster).
+	Scope string `json:"scope"`
+	// The entity ID (database_id, host_id or cluster_id) that this task belongs to.
+	EntityID string `json:"entity_id"`
+	// The database ID of the task.
+	DatabaseID *string `json:"database_id,omitempty"`
+	// The name of the node that the task is operating on.
+	NodeName *string `json:"node_name,omitempty"`
+	// The ID of the instance that the task is operating on.
+	InstanceID *string `json:"instance_id,omitempty"`
+	// The ID of the host that the task is running on.
+	HostID *string `json:"host_id,omitempty"`
+	// The unique ID of the task.
+	TaskID string `json:"task_id"`
+	// The time when the task was created.
+	CreatedAt string `json:"created_at"`
+	// The time when the task was completed.
+	CompletedAt *string `json:"completed_at,omitempty"`
+	// The type of the task.
+	Type string `json:"type"`
+	// The status of the task.
+	Status string `json:"status"`
+	// The error message if the task failed.
+	Error *string `json:"error,omitempty"`
+}
+
+// GetClusterTaskLogResponseBody is the type of the "control-plane" service
+// "get-cluster-task-log" endpoint HTTP response body.
+type GetClusterTaskLogResponseBody struct {
+	// The scope of the task (database, host or cluster).
+	Scope string `json:"scope"`
+	// The entity ID (database_id, host_id or cluster_id) that this task log
+	// belongs to.
+	EntityID string `json:"entity_id"`
+	// The database ID of the task log. Deprecated: use entity_id instead.
+	DatabaseID *string `json:"database_id,omitempty"`
+	// The unique ID of the task log.
+	TaskID string `json:"task_id"`
+	// The status of the task.
+	TaskStatus string `json:"task_status"`
+	// The ID of the last entry in the task log.
+	LastEntryID *string `json:"last_entry_id,omitempty"`
+	// Entries in the task log.
+	Entries []*TaskLogEntryResponseBody `json:"entries"`
+}
+
 // ListHostsResponseBody is the type of the "control-plane" service
 // "list-hosts" endpoint HTTP response body.
 type ListHostsResponseBody struct {
@@ -295,9 +353,9 @@ type ListDatabaseTasksResponseBody struct {
 type GetDatabaseTaskResponseBody struct {
 	// The parent task ID of the task.
 	ParentID *string `json:"parent_id,omitempty"`
-	// The scope of the task (database or host).
+	// The scope of the task (database, host or cluster).
 	Scope string `json:"scope"`
-	// The entity ID (database_id or host_id) that this task belongs to.
+	// The entity ID (database_id, host_id or cluster_id) that this task belongs to.
 	EntityID string `json:"entity_id"`
 	// The database ID of the task.
 	DatabaseID *string `json:"database_id,omitempty"`
@@ -324,9 +382,10 @@ type GetDatabaseTaskResponseBody struct {
 // GetDatabaseTaskLogResponseBody is the type of the "control-plane" service
 // "get-database-task-log" endpoint HTTP response body.
 type GetDatabaseTaskLogResponseBody struct {
-	// The scope of the task (database or host).
+	// The scope of the task (database, host or cluster).
 	Scope string `json:"scope"`
-	// The entity ID (database_id or host_id) that this task log belongs to.
+	// The entity ID (database_id, host_id or cluster_id) that this task log
+	// belongs to.
 	EntityID string `json:"entity_id"`
 	// The database ID of the task log. Deprecated: use entity_id instead.
 	DatabaseID *string `json:"database_id,omitempty"`
@@ -352,9 +411,9 @@ type ListHostTasksResponseBody struct {
 type GetHostTaskResponseBody struct {
 	// The parent task ID of the task.
 	ParentID *string `json:"parent_id,omitempty"`
-	// The scope of the task (database or host).
+	// The scope of the task (database, host or cluster).
 	Scope string `json:"scope"`
-	// The entity ID (database_id or host_id) that this task belongs to.
+	// The entity ID (database_id, host_id or cluster_id) that this task belongs to.
 	EntityID string `json:"entity_id"`
 	// The database ID of the task.
 	DatabaseID *string `json:"database_id,omitempty"`
@@ -381,9 +440,10 @@ type GetHostTaskResponseBody struct {
 // GetHostTaskLogResponseBody is the type of the "control-plane" service
 // "get-host-task-log" endpoint HTTP response body.
 type GetHostTaskLogResponseBody struct {
-	// The scope of the task (database or host).
+	// The scope of the task (database, host or cluster).
 	Scope string `json:"scope"`
-	// The entity ID (database_id or host_id) that this task log belongs to.
+	// The entity ID (database_id, host_id or cluster_id) that this task log
+	// belongs to.
 	EntityID string `json:"entity_id"`
 	// The database ID of the task log. Deprecated: use entity_id instead.
 	DatabaseID *string `json:"database_id,omitempty"`
@@ -454,9 +514,9 @@ type StartInstanceResponseBody struct {
 type CancelDatabaseTaskResponseBody struct {
 	// The parent task ID of the task.
 	ParentID *string `json:"parent_id,omitempty"`
-	// The scope of the task (database or host).
+	// The scope of the task (database, host or cluster).
 	Scope string `json:"scope"`
-	// The entity ID (database_id or host_id) that this task belongs to.
+	// The entity ID (database_id, host_id or cluster_id) that this task belongs to.
 	EntityID string `json:"entity_id"`
 	// The database ID of the task.
 	DatabaseID *string `json:"database_id,omitempty"`
@@ -623,6 +683,116 @@ type GetClusterClusterNotInitializedResponseBody struct {
 // GetClusterServerErrorResponseBody is the type of the "control-plane" service
 // "get-cluster" endpoint HTTP response body for the "server_error" error.
 type GetClusterServerErrorResponseBody struct {
+	// The name of the error.
+	Name string `json:"name"`
+	// The error message.
+	Message string `json:"message"`
+}
+
+// ListClusterTasksClusterNotInitializedResponseBody is the type of the
+// "control-plane" service "list-cluster-tasks" endpoint HTTP response body for
+// the "cluster_not_initialized" error.
+type ListClusterTasksClusterNotInitializedResponseBody struct {
+	// The name of the error.
+	Name string `json:"name"`
+	// The error message.
+	Message string `json:"message"`
+}
+
+// ListClusterTasksInvalidInputResponseBody is the type of the "control-plane"
+// service "list-cluster-tasks" endpoint HTTP response body for the
+// "invalid_input" error.
+type ListClusterTasksInvalidInputResponseBody struct {
+	// The name of the error.
+	Name string `json:"name"`
+	// The error message.
+	Message string `json:"message"`
+}
+
+// ListClusterTasksServerErrorResponseBody is the type of the "control-plane"
+// service "list-cluster-tasks" endpoint HTTP response body for the
+// "server_error" error.
+type ListClusterTasksServerErrorResponseBody struct {
+	// The name of the error.
+	Name string `json:"name"`
+	// The error message.
+	Message string `json:"message"`
+}
+
+// GetClusterTaskClusterNotInitializedResponseBody is the type of the
+// "control-plane" service "get-cluster-task" endpoint HTTP response body for
+// the "cluster_not_initialized" error.
+type GetClusterTaskClusterNotInitializedResponseBody struct {
+	// The name of the error.
+	Name string `json:"name"`
+	// The error message.
+	Message string `json:"message"`
+}
+
+// GetClusterTaskInvalidInputResponseBody is the type of the "control-plane"
+// service "get-cluster-task" endpoint HTTP response body for the
+// "invalid_input" error.
+type GetClusterTaskInvalidInputResponseBody struct {
+	// The name of the error.
+	Name string `json:"name"`
+	// The error message.
+	Message string `json:"message"`
+}
+
+// GetClusterTaskNotFoundResponseBody is the type of the "control-plane"
+// service "get-cluster-task" endpoint HTTP response body for the "not_found"
+// error.
+type GetClusterTaskNotFoundResponseBody struct {
+	// The name of the error.
+	Name string `json:"name"`
+	// The error message.
+	Message string `json:"message"`
+}
+
+// GetClusterTaskServerErrorResponseBody is the type of the "control-plane"
+// service "get-cluster-task" endpoint HTTP response body for the
+// "server_error" error.
+type GetClusterTaskServerErrorResponseBody struct {
+	// The name of the error.
+	Name string `json:"name"`
+	// The error message.
+	Message string `json:"message"`
+}
+
+// GetClusterTaskLogClusterNotInitializedResponseBody is the type of the
+// "control-plane" service "get-cluster-task-log" endpoint HTTP response body
+// for the "cluster_not_initialized" error.
+type GetClusterTaskLogClusterNotInitializedResponseBody struct {
+	// The name of the error.
+	Name string `json:"name"`
+	// The error message.
+	Message string `json:"message"`
+}
+
+// GetClusterTaskLogInvalidInputResponseBody is the type of the "control-plane"
+// service "get-cluster-task-log" endpoint HTTP response body for the
+// "invalid_input" error.
+type GetClusterTaskLogInvalidInputResponseBody struct {
+	// The name of the error.
+	Name string `json:"name"`
+	// The error message.
+	Message string `json:"message"`
+}
+
+// GetClusterTaskLogNotFoundResponseBody is the type of the "control-plane"
+// service "get-cluster-task-log" endpoint HTTP response body for the
+// "not_found" error.
+type GetClusterTaskLogNotFoundResponseBody struct {
+	// The name of the error.
+	Name string `json:"name"`
+	// The error message.
+	Message string `json:"message"`
+}
+
+// GetClusterTaskLogServerErrorResponseBody is the type of the "control-plane"
+// service "get-cluster-task-log" endpoint HTTP response body for the
+// "server_error" error.
+type GetClusterTaskLogServerErrorResponseBody struct {
 	// The name of the error.
 	Name string `json:"name"`
 	// The error message.
@@ -1787,9 +1957,9 @@ type PgEdgeVersionResponseBody struct {
 type TaskResponseBody struct {
 	// The parent task ID of the task.
 	ParentID *string `json:"parent_id,omitempty"`
-	// The scope of the task (database or host).
+	// The scope of the task (database, host or cluster).
 	Scope string `json:"scope"`
-	// The entity ID (database_id or host_id) that this task belongs to.
+	// The entity ID (database_id, host_id or cluster_id) that this task belongs to.
 	EntityID string `json:"entity_id"`
 	// The database ID of the task.
 	DatabaseID *string `json:"database_id,omitempty"`
@@ -1811,6 +1981,16 @@ type TaskResponseBody struct {
 	Status string `json:"status"`
 	// The error message if the task failed.
 	Error *string `json:"error,omitempty"`
+}
+
+// TaskLogEntryResponseBody is used to define fields on response body types.
+type TaskLogEntryResponseBody struct {
+	// The timestamp of the log entry.
+	Timestamp string `json:"timestamp"`
+	// The log message.
+	Message string `json:"message"`
+	// Additional fields for the log entry.
+	Fields map[string]any `json:"fields,omitempty"`
 }
 
 // DatabaseSummaryResponseBody is used to define fields on response body types.
@@ -2390,16 +2570,6 @@ type DatabaseLocaleResponseBody struct {
 	// The ICU locale for the database, e.g. 'de-DE'. Required when provider is
 	// 'icu', and only valid with that provider.
 	IcuLocale *string `json:"icu_locale,omitempty"`
-}
-
-// TaskLogEntryResponseBody is used to define fields on response body types.
-type TaskLogEntryResponseBody struct {
-	// The timestamp of the log entry.
-	Timestamp string `json:"timestamp"`
-	// The log message.
-	Message string `json:"message"`
-	// Additional fields for the log entry.
-	Fields map[string]any `json:"fields,omitempty"`
 }
 
 // DatabaseSpecRequestBody is used to define fields on request body types.
@@ -3273,6 +3443,72 @@ func NewGetClusterResponseBody(res *controlplane.Cluster) *GetClusterResponseBod
 	return body
 }
 
+// NewListClusterTasksResponseBody builds the HTTP response body from the
+// result of the "list-cluster-tasks" endpoint of the "control-plane" service.
+func NewListClusterTasksResponseBody(res *controlplane.ListClusterTasksResponse) *ListClusterTasksResponseBody {
+	body := &ListClusterTasksResponseBody{}
+	if res.Tasks != nil {
+		body.Tasks = make([]*TaskResponseBody, len(res.Tasks))
+		for i, val := range res.Tasks {
+			if val == nil {
+				body.Tasks[i] = nil
+				continue
+			}
+			body.Tasks[i] = marshalControlplaneTaskToTaskResponseBody(val)
+		}
+	} else {
+		body.Tasks = []*TaskResponseBody{}
+	}
+	return body
+}
+
+// NewGetClusterTaskResponseBody builds the HTTP response body from the result
+// of the "get-cluster-task" endpoint of the "control-plane" service.
+func NewGetClusterTaskResponseBody(res *controlplane.Task) *GetClusterTaskResponseBody {
+	body := &GetClusterTaskResponseBody{
+		ParentID:    res.ParentID,
+		Scope:       res.Scope,
+		EntityID:    res.EntityID,
+		DatabaseID:  res.DatabaseID,
+		NodeName:    res.NodeName,
+		InstanceID:  res.InstanceID,
+		HostID:      res.HostID,
+		TaskID:      res.TaskID,
+		CreatedAt:   res.CreatedAt,
+		CompletedAt: res.CompletedAt,
+		Type:        res.Type,
+		Status:      res.Status,
+		Error:       res.Error,
+	}
+	return body
+}
+
+// NewGetClusterTaskLogResponseBody builds the HTTP response body from the
+// result of the "get-cluster-task-log" endpoint of the "control-plane" service.
+func NewGetClusterTaskLogResponseBody(res *controlplane.TaskLog) *GetClusterTaskLogResponseBody {
+	body := &GetClusterTaskLogResponseBody{
+		Scope:       res.Scope,
+		EntityID:    res.EntityID,
+		DatabaseID:  res.DatabaseID,
+		TaskID:      res.TaskID,
+		TaskStatus:  res.TaskStatus,
+		LastEntryID: res.LastEntryID,
+	}
+	if res.Entries != nil {
+		body.Entries = make([]*TaskLogEntryResponseBody, len(res.Entries))
+		for i, val := range res.Entries {
+			if val == nil {
+				body.Entries[i] = nil
+				continue
+			}
+			body.Entries[i] = marshalControlplaneTaskLogEntryToTaskLogEntryResponseBody(val)
+		}
+	} else {
+		body.Entries = []*TaskLogEntryResponseBody{}
+	}
+	return body
+}
+
 // NewListHostsResponseBody builds the HTTP response body from the result of
 // the "list-hosts" endpoint of the "control-plane" service.
 func NewListHostsResponseBody(res *controlplane.ListHostsResponse) *ListHostsResponseBody {
@@ -3903,6 +4139,124 @@ func NewGetClusterClusterNotInitializedResponseBody(res *controlplane.APIError) 
 // result of the "get-cluster" endpoint of the "control-plane" service.
 func NewGetClusterServerErrorResponseBody(res *controlplane.APIError) *GetClusterServerErrorResponseBody {
 	body := &GetClusterServerErrorResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListClusterTasksClusterNotInitializedResponseBody builds the HTTP
+// response body from the result of the "list-cluster-tasks" endpoint of the
+// "control-plane" service.
+func NewListClusterTasksClusterNotInitializedResponseBody(res *controlplane.APIError) *ListClusterTasksClusterNotInitializedResponseBody {
+	body := &ListClusterTasksClusterNotInitializedResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListClusterTasksInvalidInputResponseBody builds the HTTP response body
+// from the result of the "list-cluster-tasks" endpoint of the "control-plane"
+// service.
+func NewListClusterTasksInvalidInputResponseBody(res *controlplane.APIError) *ListClusterTasksInvalidInputResponseBody {
+	body := &ListClusterTasksInvalidInputResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListClusterTasksServerErrorResponseBody builds the HTTP response body
+// from the result of the "list-cluster-tasks" endpoint of the "control-plane"
+// service.
+func NewListClusterTasksServerErrorResponseBody(res *controlplane.APIError) *ListClusterTasksServerErrorResponseBody {
+	body := &ListClusterTasksServerErrorResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetClusterTaskClusterNotInitializedResponseBody builds the HTTP response
+// body from the result of the "get-cluster-task" endpoint of the
+// "control-plane" service.
+func NewGetClusterTaskClusterNotInitializedResponseBody(res *controlplane.APIError) *GetClusterTaskClusterNotInitializedResponseBody {
+	body := &GetClusterTaskClusterNotInitializedResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetClusterTaskInvalidInputResponseBody builds the HTTP response body from
+// the result of the "get-cluster-task" endpoint of the "control-plane" service.
+func NewGetClusterTaskInvalidInputResponseBody(res *controlplane.APIError) *GetClusterTaskInvalidInputResponseBody {
+	body := &GetClusterTaskInvalidInputResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetClusterTaskNotFoundResponseBody builds the HTTP response body from the
+// result of the "get-cluster-task" endpoint of the "control-plane" service.
+func NewGetClusterTaskNotFoundResponseBody(res *controlplane.APIError) *GetClusterTaskNotFoundResponseBody {
+	body := &GetClusterTaskNotFoundResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetClusterTaskServerErrorResponseBody builds the HTTP response body from
+// the result of the "get-cluster-task" endpoint of the "control-plane" service.
+func NewGetClusterTaskServerErrorResponseBody(res *controlplane.APIError) *GetClusterTaskServerErrorResponseBody {
+	body := &GetClusterTaskServerErrorResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetClusterTaskLogClusterNotInitializedResponseBody builds the HTTP
+// response body from the result of the "get-cluster-task-log" endpoint of the
+// "control-plane" service.
+func NewGetClusterTaskLogClusterNotInitializedResponseBody(res *controlplane.APIError) *GetClusterTaskLogClusterNotInitializedResponseBody {
+	body := &GetClusterTaskLogClusterNotInitializedResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetClusterTaskLogInvalidInputResponseBody builds the HTTP response body
+// from the result of the "get-cluster-task-log" endpoint of the
+// "control-plane" service.
+func NewGetClusterTaskLogInvalidInputResponseBody(res *controlplane.APIError) *GetClusterTaskLogInvalidInputResponseBody {
+	body := &GetClusterTaskLogInvalidInputResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetClusterTaskLogNotFoundResponseBody builds the HTTP response body from
+// the result of the "get-cluster-task-log" endpoint of the "control-plane"
+// service.
+func NewGetClusterTaskLogNotFoundResponseBody(res *controlplane.APIError) *GetClusterTaskLogNotFoundResponseBody {
+	body := &GetClusterTaskLogNotFoundResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetClusterTaskLogServerErrorResponseBody builds the HTTP response body
+// from the result of the "get-cluster-task-log" endpoint of the
+// "control-plane" service.
+func NewGetClusterTaskLogServerErrorResponseBody(res *controlplane.APIError) *GetClusterTaskLogServerErrorResponseBody {
+	body := &GetClusterTaskLogServerErrorResponseBody{
 		Name:    res.Name,
 		Message: res.Message,
 	}
@@ -5067,6 +5421,37 @@ func NewGetJoinOptionsClusterJoinRequest(body *GetJoinOptionsRequestBody) *contr
 	for i, val := range body.Addresses {
 		v.Addresses[i] = val
 	}
+
+	return v
+}
+
+// NewListClusterTasksPayload builds a control-plane service list-cluster-tasks
+// endpoint payload.
+func NewListClusterTasksPayload(afterTaskID *string, limit *int, sortOrder *string) *controlplane.ListClusterTasksPayload {
+	v := &controlplane.ListClusterTasksPayload{}
+	v.AfterTaskID = afterTaskID
+	v.Limit = limit
+	v.SortOrder = sortOrder
+
+	return v
+}
+
+// NewGetClusterTaskPayload builds a control-plane service get-cluster-task
+// endpoint payload.
+func NewGetClusterTaskPayload(taskID string) *controlplane.GetClusterTaskPayload {
+	v := &controlplane.GetClusterTaskPayload{}
+	v.TaskID = taskID
+
+	return v
+}
+
+// NewGetClusterTaskLogPayload builds a control-plane service
+// get-cluster-task-log endpoint payload.
+func NewGetClusterTaskLogPayload(taskID string, afterEntryID *string, limit *int) *controlplane.GetClusterTaskLogPayload {
+	v := &controlplane.GetClusterTaskLogPayload{}
+	v.TaskID = taskID
+	v.AfterEntryID = afterEntryID
+	v.Limit = limit
 
 	return v
 }

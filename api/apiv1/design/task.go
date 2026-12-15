@@ -12,13 +12,13 @@ var Task = g.Type("Task", func() {
 		g.Meta("struct:tag:json", "parent_id,omitempty")
 	})
 	g.Attribute("scope", g.String, func() {
-		g.Enum("database", "host")
-		g.Description("The scope of the task (database or host).")
+		g.Enum("database", "host", "cluster")
+		g.Description("The scope of the task (database, host or cluster).")
 		g.Example("database")
 		g.Meta("struct:tag:json", "scope")
 	})
 	g.Attribute("entity_id", g.String, func() {
-		g.Description("The entity ID (database_id or host_id) that this task belongs to.")
+		g.Description("The entity ID (database_id, host_id or cluster_id) that this task belongs to.")
 		g.Example("02f1a7db-fca8-4521-b57a-2a375c1ced51")
 		g.Meta("struct:tag:json", "entity_id")
 	})
@@ -116,13 +116,13 @@ var TaskLogEntry = g.Type("TaskLogEntry", func() {
 
 var TaskLog = g.Type("TaskLog", func() {
 	g.Attribute("scope", g.String, func() {
-		g.Enum("database", "host")
-		g.Description("The scope of the task (database or host).")
+		g.Enum("database", "host", "cluster")
+		g.Description("The scope of the task (database, host or cluster).")
 		g.Example("database")
 		g.Meta("struct:tag:json", "scope")
 	})
 	g.Attribute("entity_id", g.String, func() {
-		g.Description("The entity ID (database_id or host_id) that this task log belongs to.")
+		g.Description("The entity ID (database_id, host_id or cluster_id) that this task log belongs to.")
 		g.Example("02f1a7db-fca8-4521-b57a-2a375c1ced51")
 		g.Meta("struct:tag:json", "entity_id")
 	})
@@ -333,6 +333,28 @@ var ListDatabaseTasksResponse = g.Type("ListDatabaseTasksResponse", func() {
 				"status":       "completed",
 				"task_id":      "019783f4-75f4-71e7-85a3-c9b96b345d77",
 				"type":         "create",
+			},
+		},
+	})
+})
+
+var ListClusterTasksResponse = g.Type("ListClusterTasksResponse", func() {
+	g.Attribute("tasks", g.ArrayOf(Task), func() {
+		g.Description("The tasks for the cluster.")
+		g.Meta("struct:tag:json", "tasks")
+	})
+	g.Required("tasks")
+
+	g.Example(map[string]any{
+		"tasks": []map[string]any{
+			{
+				"completed_at": "2026-12-14T17:54:36Z",
+				"created_at":   "2026-12-14T17:24:28Z",
+				"scope":        "cluster",
+				"entity_id":    "7a3e5b2c-1d4f-4e6a-9b8c-0d1e2f3a4b5c",
+				"status":       "completed",
+				"task_id":      "019b1e2a-5f6b-7c8d-9e0f-1a2b3c4d5e6f",
+				"type":         "rotate_ca",
 			},
 		},
 	})

@@ -64,6 +64,29 @@ func TestServiceScoped(t *testing.T) {
 		assert.Equal(t, "host-1", retrieved.EntityID)
 	})
 
+	t.Run("Create and get cluster task", func(t *testing.T) {
+		store := task.NewStore(client, uuid.NewString())
+		svc := task.NewService(store)
+
+		// Create cluster task
+		tsk, err := svc.CreateTask(t.Context(), task.Options{
+			Scope:     task.ScopeCluster,
+			ClusterID: "cluster-1",
+			Type:      testClusterTaskType,
+		})
+		require.NoError(t, err)
+		assert.Equal(t, task.ScopeCluster, tsk.Scope)
+		assert.Equal(t, "cluster-1", tsk.EntityID)
+		assert.Equal(t, testClusterTaskType, tsk.Type)
+
+		// Get task by scope and entity ID
+		retrieved, err := svc.GetTask(t.Context(), task.ScopeCluster, "cluster-1", tsk.TaskID)
+		require.NoError(t, err)
+		assert.Equal(t, tsk.TaskID, retrieved.TaskID)
+		assert.Equal(t, task.ScopeCluster, retrieved.Scope)
+		assert.Equal(t, "cluster-1", retrieved.EntityID)
+	})
+
 	t.Run("Get tasks by entity", func(t *testing.T) {
 		store := task.NewStore(client, uuid.NewString())
 		svc := task.NewService(store)
@@ -94,6 +117,14 @@ func TestServiceScoped(t *testing.T) {
 		})
 		require.NoError(t, err)
 
+		// Create cluster task with the same entity ID as the host task
+		_, err = svc.CreateTask(t.Context(), task.Options{
+			Scope:     task.ScopeCluster,
+			ClusterID: "host-1",
+			Type:      testClusterTaskType,
+		})
+		require.NoError(t, err)
+
 		// Get tasks for database-1
 		tasks, err := svc.GetTasks(t.Context(), task.ScopeDatabase, "database-1", task.TaskListOptions{})
 		require.NoError(t, err)
@@ -115,6 +146,13 @@ func TestServiceScoped(t *testing.T) {
 		assert.Len(t, tasks, 1)
 		assert.Equal(t, task.ScopeHost, tasks[0].Scope)
 		assert.Equal(t, "host-1", tasks[0].EntityID)
+
+		// Get cluster tasks, which are kept apart from the host's tasks
+		tasks, err = svc.GetTasks(t.Context(), task.ScopeCluster, "host-1", task.TaskListOptions{})
+		require.NoError(t, err)
+		assert.Len(t, tasks, 1)
+		assert.Equal(t, task.ScopeCluster, tasks[0].Scope)
+		assert.Equal(t, testClusterTaskType, tasks[0].Type)
 	})
 
 	t.Run("Add and get task log", func(t *testing.T) {

@@ -139,6 +139,98 @@ var _ = g.Service("control-plane", func() {
 		})
 	})
 
+	g.Method("list-cluster-tasks", func() {
+		g.Description("Lists all tasks for the cluster.")
+		g.Meta("openapi:summary", "List cluster tasks")
+		g.Payload(func() {
+			g.Attribute("after_task_id", g.String, func() {
+				g.Description("ID of the task to start from.")
+				g.Format(g.FormatUUID)
+				g.Example("3c875a27-f6a6-4c1c-ba5f-6972fb1fc348")
+			})
+			g.Attribute("limit", g.Int, func() {
+				g.Description("Maximum number of tasks to return.")
+				g.Example(100)
+			})
+			g.Attribute("sort_order", g.String, func() {
+				g.Enum("asc", "ascend", "ascending", "desc", "descend", "descending")
+				g.Description("Sort order for the tasks.")
+				g.Example("ascend")
+			})
+		})
+		g.Result(ListClusterTasksResponse)
+		g.Error("cluster_not_initialized")
+		g.Error("invalid_input")
+
+		g.HTTP(func() {
+			g.GET("/v1/cluster/tasks")
+			g.Param("after_task_id")
+			g.Param("limit")
+			g.Param("sort_order")
+
+			g.Meta("openapi:tag:Cluster")
+		})
+	})
+
+	g.Method("get-cluster-task", func() {
+		g.Description("Returns information about a particular task for the cluster.")
+		g.Meta("openapi:summary", "Get cluster task")
+		g.Payload(func() {
+			g.Attribute("task_id", g.String, func() {
+				g.Description("ID of the task to get.")
+				g.Format(g.FormatUUID)
+				g.Example("3c875a27-f6a6-4c1c-ba5f-6972fb1fc348")
+			})
+
+			g.Required("task_id")
+		})
+		g.Result(Task)
+		g.Error("cluster_not_initialized")
+		g.Error("invalid_input")
+		g.Error("not_found")
+
+		g.HTTP(func() {
+			g.GET("/v1/cluster/tasks/{task_id}")
+
+			g.Meta("openapi:tag:Cluster")
+		})
+	})
+
+	g.Method("get-cluster-task-log", func() {
+		g.Description("Returns the log of a particular task for the cluster.")
+		g.Meta("openapi:summary", "Get cluster task logs")
+		g.Payload(func() {
+			g.Attribute("task_id", g.String, func() {
+				g.Description("ID of the task to get the logs for.")
+				g.Format(g.FormatUUID)
+				g.Example("3c875a27-f6a6-4c1c-ba5f-6972fb1fc348")
+			})
+			g.Attribute("after_entry_id", g.String, func() {
+				g.Description("ID of the entry to start from.")
+				g.Format(g.FormatUUID)
+				g.Example("3c875a27-f6a6-4c1c-ba5f-6972fb1fc348")
+			})
+			g.Attribute("limit", g.Int, func() {
+				g.Description("Maximum number of entries to return.")
+				g.Example(100)
+			})
+
+			g.Required("task_id")
+		})
+		g.Result(TaskLog)
+		g.Error("cluster_not_initialized")
+		g.Error("invalid_input")
+		g.Error("not_found")
+
+		g.HTTP(func() {
+			g.GET("/v1/cluster/tasks/{task_id}/logs")
+			g.Param("after_entry_id")
+			g.Param("limit")
+
+			g.Meta("openapi:tag:Cluster")
+		})
+	})
+
 	g.Method("list-hosts", func() {
 		g.Description("Lists all hosts within the cluster.")
 		g.Meta("openapi:summary", "List hosts")
@@ -681,8 +773,8 @@ var _ = g.Service("control-plane", func() {
 		g.Meta("openapi:summary", "List tasks")
 		g.Payload(func() {
 			g.Attribute("scope", g.String, func() {
-				g.Enum("database", "host")
-				g.Description("Optional scope to filter tasks (database or host).")
+				g.Enum("database", "host", "cluster")
+				g.Description("Optional scope to filter tasks (database, host or cluster).")
 				g.Example("database")
 			})
 			g.Attribute("entity_id", Identifier, func() {

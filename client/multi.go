@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	api "github.com/pgEdge/control-plane/api/apiv1/gen/control_plane"
 )
@@ -117,6 +118,30 @@ func (c *MultiServerClient) GetCluster(ctx context.Context) (res *api.Cluster, e
 		return nil, err
 	}
 	return server.GetCluster(ctx)
+}
+
+func (c *MultiServerClient) ListClusterTasks(ctx context.Context, req *api.ListClusterTasksPayload) (*api.ListClusterTasksResponse, error) {
+	server, err := c.liveServer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return server.ListClusterTasks(ctx, req)
+}
+
+func (c *MultiServerClient) GetClusterTask(ctx context.Context, req *api.GetClusterTaskPayload) (*api.Task, error) {
+	server, err := c.liveServer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return server.GetClusterTask(ctx, req)
+}
+
+func (c *MultiServerClient) GetClusterTaskLog(ctx context.Context, req *api.GetClusterTaskLogPayload) (*api.TaskLog, error) {
+	server, err := c.liveServer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return server.GetClusterTaskLog(ctx, req)
 }
 
 func (c *MultiServerClient) ListHosts(ctx context.Context) (res *api.ListHostsResponse, err error) {
@@ -342,6 +367,29 @@ func (c *MultiServerClient) WaitForHostTask(ctx context.Context, req *api.GetHos
 	return server.WaitForHostTask(ctx, req)
 }
 
+// WaitForClusterTask moves to another server when the one it's polling becomes
+// unreachable, because cluster-wide tasks, such as a CA rotation, can restart
+// every server. While no server is reachable, it keeps trying until ctx ends.
+func (c *MultiServerClient) WaitForClusterTask(ctx context.Context, req *api.GetClusterTaskPayload) (*api.Task, error) {
+	var task *api.Task
+	err := c.withFailover(ctx, func(server *SingleServerClient) error {
+		var err error
+		task, err = server.WaitForClusterTask(ctx, req)
+		return err
+	})
+	return task, err
+}
+
+// FollowClusterTask moves to another server when the one it's polling becomes
+// unreachable, like WaitForClusterTask. It resumes after the last entry it
+// handled, so the handler sees each entry once.
+func (c *MultiServerClient) FollowClusterTask(ctx context.Context, req *api.GetClusterTaskLogPayload, handler func(e *api.TaskLogEntry)) error {
+	curr := *req
+	return c.withFailover(ctx, func(server *SingleServerClient) error {
+		return server.followClusterTask(ctx, &curr, handler)
+	})
+}
+
 func (c *MultiServerClient) FollowDatabaseTask(ctx context.Context, req *api.GetDatabaseTaskLogPayload, handler func(e *api.TaskLogEntry)) error {
 	server, err := c.liveServer(ctx)
 	if err != nil {
@@ -356,6 +404,40 @@ func (c *MultiServerClient) FollowHostTask(ctx context.Context, req *api.GetHost
 		return err
 	}
 	return server.FollowHostTask(ctx, req, handler)
+}
+
+// withFailover calls fn with a live server. When fn fails because its server is
+// unreachable, withFailover calls fn again with another live server, waiting
+// while none is live, until ctx ends. Other errors are returned as they are.
+// If no server is live on the first attempt, that error is returned instead,
+// because it more likely means that the servers are misconfigured.
+func (c *MultiServerClient) withFailover(ctx context.Context, fn func(server *SingleServerClient) error) error {
+	server, err := c.liveServer(ctx)
+	if err != nil {
+		return err
+	}
+
+	ticker := time.NewTicker(taskPollInterval)
+	defer ticker.Stop()
+
+	for {
+		err := fn(server)
+		if !isConnectionErr(err) {
+			return err
+		}
+
+		for {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-ticker.C:
+			}
+			server, err = c.liveServer(ctx)
+			if err == nil {
+				break
+			}
+		}
+	}
 }
 
 func (c *MultiServerClient) liveServer(ctx context.Context) (*SingleServerClient, error) {

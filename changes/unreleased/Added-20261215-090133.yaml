@@ -1,0 +1,3 @@
+kind: Added
+body: "Added tasks for operations that affect the whole cluster. You can list them, get them, and read their logs with the new `GET /v1/cluster/tasks`, `GET /v1/cluster/tasks/{task_id}`, and `GET /v1/cluster/tasks/{task_id}/logs` endpoints, or filter `GET /v1/tasks` with `scope=cluster`."
+time: 2026-12-15T09:01:33.000000+00:00

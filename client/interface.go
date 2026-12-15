@@ -13,6 +13,9 @@ type Client interface {
 	JoinCluster(ctx context.Context, req *api.ClusterJoinToken) error
 	GetJoinToken(ctx context.Context) (*api.ClusterJoinToken, error)
 	GetCluster(ctx context.Context) (*api.Cluster, error)
+	ListClusterTasks(ctx context.Context, req *api.ListClusterTasksPayload) (*api.ListClusterTasksResponse, error)
+	GetClusterTask(ctx context.Context, req *api.GetClusterTaskPayload) (*api.Task, error)
+	GetClusterTaskLog(ctx context.Context, req *api.GetClusterTaskLogPayload) (*api.TaskLog, error)
 	ListHosts(ctx context.Context) (*api.ListHostsResponse, error)
 	GetHost(ctx context.Context, req *api.GetHostPayload) (*api.Host, error)
 	RemoveHost(ctx context.Context, req *api.RemoveHostPayload) (*api.RemoveHostResponse, error)
@@ -41,6 +44,8 @@ type Client interface {
 
 	WaitForDatabaseTask(ctx context.Context, req *api.GetDatabaseTaskPayload) (*api.Task, error)
 	WaitForHostTask(ctx context.Context, req *api.GetHostTaskPayload) (*api.Task, error)
+	WaitForClusterTask(ctx context.Context, req *api.GetClusterTaskPayload) (*api.Task, error)
 	FollowDatabaseTask(ctx context.Context, req *api.GetDatabaseTaskLogPayload, handler func(e *api.TaskLogEntry)) error
 	FollowHostTask(ctx context.Context, req *api.GetHostTaskLogPayload, handler func(e *api.TaskLogEntry)) error
+	FollowClusterTask(ctx context.Context, req *api.GetClusterTaskLogPayload, handler func(e *api.TaskLogEntry)) error
 }

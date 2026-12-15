@@ -441,6 +441,343 @@ func EncodeGetClusterError(encoder func(context.Context, http.ResponseWriter) go
 	}
 }
 
+// EncodeListClusterTasksResponse returns an encoder for responses returned by
+// the control-plane list-cluster-tasks endpoint.
+func EncodeListClusterTasksResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*controlplane.ListClusterTasksResponse)
+		enc := encoder(ctx, w)
+		body := NewListClusterTasksResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeListClusterTasksRequest returns a decoder for requests sent to the
+// control-plane list-cluster-tasks endpoint.
+func DecodeListClusterTasksRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*controlplane.ListClusterTasksPayload, error) {
+	return func(r *http.Request) (*controlplane.ListClusterTasksPayload, error) {
+		var (
+			afterTaskID *string
+			limit       *int
+			sortOrder   *string
+			err         error
+		)
+		qp := r.URL.Query()
+		afterTaskIDRaw := qp.Get("after_task_id")
+		if afterTaskIDRaw != "" {
+			afterTaskID = &afterTaskIDRaw
+		}
+		if afterTaskID != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("after_task_id", *afterTaskID, goa.FormatUUID))
+		}
+		{
+			limitRaw := qp.Get("limit")
+			if limitRaw != "" {
+				v, err2 := strconv.ParseInt(limitRaw, 10, strconv.IntSize)
+				if err2 != nil {
+					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("limit", limitRaw, "integer"))
+				}
+				pv := int(v)
+				limit = &pv
+			}
+		}
+		sortOrderRaw := qp.Get("sort_order")
+		if sortOrderRaw != "" {
+			sortOrder = &sortOrderRaw
+		}
+		if sortOrder != nil {
+			if !(*sortOrder == "asc" || *sortOrder == "ascend" || *sortOrder == "ascending" || *sortOrder == "desc" || *sortOrder == "descend" || *sortOrder == "descending") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("sort_order", *sortOrder, []any{"asc", "ascend", "ascending", "desc", "descend", "descending"}))
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+		payload := NewListClusterTasksPayload(afterTaskID, limit, sortOrder)
+
+		return payload, nil
+	}
+}
+
+// EncodeListClusterTasksError returns an encoder for errors returned by the
+// list-cluster-tasks control-plane endpoint.
+func EncodeListClusterTasksError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "cluster_not_initialized":
+			var res *controlplane.APIError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListClusterTasksClusterNotInitializedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "invalid_input":
+			var res *controlplane.APIError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListClusterTasksInvalidInputResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadRequest)
+			return enc.Encode(body)
+		case "server_error":
+			var res *controlplane.APIError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewListClusterTasksServerErrorResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusInternalServerError)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeGetClusterTaskResponse returns an encoder for responses returned by
+// the control-plane get-cluster-task endpoint.
+func EncodeGetClusterTaskResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*controlplane.Task)
+		enc := encoder(ctx, w)
+		body := NewGetClusterTaskResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGetClusterTaskRequest returns a decoder for requests sent to the
+// control-plane get-cluster-task endpoint.
+func DecodeGetClusterTaskRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*controlplane.GetClusterTaskPayload, error) {
+	return func(r *http.Request) (*controlplane.GetClusterTaskPayload, error) {
+		var (
+			taskID string
+			err    error
+
+			params = mux.Vars(r)
+		)
+		taskID = params["task_id"]
+		err = goa.MergeErrors(err, goa.ValidateFormat("task_id", taskID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+		payload := NewGetClusterTaskPayload(taskID)
+
+		return payload, nil
+	}
+}
+
+// EncodeGetClusterTaskError returns an encoder for errors returned by the
+// get-cluster-task control-plane endpoint.
+func EncodeGetClusterTaskError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "cluster_not_initialized":
+			var res *controlplane.APIError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetClusterTaskClusterNotInitializedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "invalid_input":
+			var res *controlplane.APIError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetClusterTaskInvalidInputResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadRequest)
+			return enc.Encode(body)
+		case "not_found":
+			var res *controlplane.APIError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetClusterTaskNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "server_error":
+			var res *controlplane.APIError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetClusterTaskServerErrorResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusInternalServerError)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeGetClusterTaskLogResponse returns an encoder for responses returned by
+// the control-plane get-cluster-task-log endpoint.
+func EncodeGetClusterTaskLogResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*controlplane.TaskLog)
+		enc := encoder(ctx, w)
+		body := NewGetClusterTaskLogResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGetClusterTaskLogRequest returns a decoder for requests sent to the
+// control-plane get-cluster-task-log endpoint.
+func DecodeGetClusterTaskLogRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*controlplane.GetClusterTaskLogPayload, error) {
+	return func(r *http.Request) (*controlplane.GetClusterTaskLogPayload, error) {
+		var (
+			taskID       string
+			afterEntryID *string
+			limit        *int
+			err          error
+
+			params = mux.Vars(r)
+		)
+		taskID = params["task_id"]
+		err = goa.MergeErrors(err, goa.ValidateFormat("task_id", taskID, goa.FormatUUID))
+		qp := r.URL.Query()
+		afterEntryIDRaw := qp.Get("after_entry_id")
+		if afterEntryIDRaw != "" {
+			afterEntryID = &afterEntryIDRaw
+		}
+		if afterEntryID != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("after_entry_id", *afterEntryID, goa.FormatUUID))
+		}
+		{
+			limitRaw := qp.Get("limit")
+			if limitRaw != "" {
+				v, err2 := strconv.ParseInt(limitRaw, 10, strconv.IntSize)
+				if err2 != nil {
+					err = goa.MergeErrors(err, goa.InvalidFieldTypeError("limit", limitRaw, "integer"))
+				}
+				pv := int(v)
+				limit = &pv
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+		payload := NewGetClusterTaskLogPayload(taskID, afterEntryID, limit)
+
+		return payload, nil
+	}
+}
+
+// EncodeGetClusterTaskLogError returns an encoder for errors returned by the
+// get-cluster-task-log control-plane endpoint.
+func EncodeGetClusterTaskLogError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "cluster_not_initialized":
+			var res *controlplane.APIError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetClusterTaskLogClusterNotInitializedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "invalid_input":
+			var res *controlplane.APIError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetClusterTaskLogInvalidInputResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadRequest)
+			return enc.Encode(body)
+		case "not_found":
+			var res *controlplane.APIError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetClusterTaskLogNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "server_error":
+			var res *controlplane.APIError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetClusterTaskLogServerErrorResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusInternalServerError)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeListHostsResponse returns an encoder for responses returned by the
 // control-plane list-hosts endpoint.
 func EncodeListHostsResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -2726,8 +3063,8 @@ func DecodeListTasksRequest(mux goahttp.Muxer, decoder func(*http.Request) goaht
 			scope = &scopeRaw
 		}
 		if scope != nil {
-			if !(*scope == "database" || *scope == "host") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("scope", *scope, []any{"database", "host"}))
+			if !(*scope == "database" || *scope == "host" || *scope == "cluster") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("scope", *scope, []any{"database", "host", "cluster"}))
 			}
 		}
 		entityIDRaw := qp.Get("entity_id")
@@ -3717,6 +4054,26 @@ func marshalControlplaneTaskToTaskResponseBody(v *controlplane.Task) *TaskRespon
 		Type:        v.Type,
 		Status:      v.Status,
 		Error:       v.Error,
+	}
+
+	return res
+}
+
+// marshalControlplaneTaskLogEntryToTaskLogEntryResponseBody builds a value of
+// type *TaskLogEntryResponseBody from a value of type
+// *controlplane.TaskLogEntry.
+func marshalControlplaneTaskLogEntryToTaskLogEntryResponseBody(v *controlplane.TaskLogEntry) *TaskLogEntryResponseBody {
+	res := &TaskLogEntryResponseBody{
+		Timestamp: v.Timestamp,
+		Message:   v.Message,
+	}
+	if v.Fields != nil {
+		res.Fields = make(map[string]any, len(v.Fields))
+		for key, val := range v.Fields {
+			tk := key
+			tv := val
+			res.Fields[tk] = tv
+		}
 	}
 
 	return res
@@ -5549,26 +5906,6 @@ func unmarshalDatabaseLocaleRequestBodyRequestBodyToControlplaneDatabaseLocale(v
 		LcCollate: v.LcCollate,
 		LcCtype:   v.LcCtype,
 		IcuLocale: v.IcuLocale,
-	}
-
-	return res
-}
-
-// marshalControlplaneTaskLogEntryToTaskLogEntryResponseBody builds a value of
-// type *TaskLogEntryResponseBody from a value of type
-// *controlplane.TaskLogEntry.
-func marshalControlplaneTaskLogEntryToTaskLogEntryResponseBody(v *controlplane.TaskLogEntry) *TaskLogEntryResponseBody {
-	res := &TaskLogEntryResponseBody{
-		Timestamp: v.Timestamp,
-		Message:   v.Message,
-	}
-	if v.Fields != nil {
-		res.Fields = make(map[string]any, len(v.Fields))
-		for key, val := range v.Fields {
-			tk := key
-			tv := val
-			res.Fields[tk] = tv
-		}
 	}
 
 	return res

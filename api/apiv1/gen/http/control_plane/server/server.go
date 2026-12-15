@@ -25,6 +25,9 @@ type Server struct {
 	GetJoinToken           http.Handler
 	GetJoinOptions         http.Handler
 	GetCluster             http.Handler
+	ListClusterTasks       http.Handler
+	GetClusterTask         http.Handler
+	GetClusterTaskLog      http.Handler
 	ListHosts              http.Handler
 	GetHost                http.Handler
 	RemoveHost             http.Handler
@@ -90,6 +93,9 @@ func New(
 			{"GetJoinToken", "GET", "/v1/cluster/join-token"},
 			{"GetJoinOptions", "POST", "/v1/internal/cluster/join-options"},
 			{"GetCluster", "GET", "/v1/cluster"},
+			{"ListClusterTasks", "GET", "/v1/cluster/tasks"},
+			{"GetClusterTask", "GET", "/v1/cluster/tasks/{task_id}"},
+			{"GetClusterTaskLog", "GET", "/v1/cluster/tasks/{task_id}/logs"},
 			{"ListHosts", "GET", "/v1/hosts"},
 			{"GetHost", "GET", "/v1/hosts/{host_id}"},
 			{"RemoveHost", "DELETE", "/v1/hosts/{host_id}"},
@@ -122,6 +128,9 @@ func New(
 		GetJoinToken:           NewGetJoinTokenHandler(e.GetJoinToken, mux, decoder, encoder, errhandler, formatter),
 		GetJoinOptions:         NewGetJoinOptionsHandler(e.GetJoinOptions, mux, decoder, encoder, errhandler, formatter),
 		GetCluster:             NewGetClusterHandler(e.GetCluster, mux, decoder, encoder, errhandler, formatter),
+		ListClusterTasks:       NewListClusterTasksHandler(e.ListClusterTasks, mux, decoder, encoder, errhandler, formatter),
+		GetClusterTask:         NewGetClusterTaskHandler(e.GetClusterTask, mux, decoder, encoder, errhandler, formatter),
+		GetClusterTaskLog:      NewGetClusterTaskLogHandler(e.GetClusterTaskLog, mux, decoder, encoder, errhandler, formatter),
 		ListHosts:              NewListHostsHandler(e.ListHosts, mux, decoder, encoder, errhandler, formatter),
 		GetHost:                NewGetHostHandler(e.GetHost, mux, decoder, encoder, errhandler, formatter),
 		RemoveHost:             NewRemoveHostHandler(e.RemoveHost, mux, decoder, encoder, errhandler, formatter),
@@ -161,6 +170,9 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.GetJoinToken = m(s.GetJoinToken)
 	s.GetJoinOptions = m(s.GetJoinOptions)
 	s.GetCluster = m(s.GetCluster)
+	s.ListClusterTasks = m(s.ListClusterTasks)
+	s.GetClusterTask = m(s.GetClusterTask)
+	s.GetClusterTaskLog = m(s.GetClusterTaskLog)
 	s.ListHosts = m(s.ListHosts)
 	s.GetHost = m(s.GetHost)
 	s.RemoveHost = m(s.RemoveHost)
@@ -198,6 +210,9 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountGetJoinTokenHandler(mux, h.GetJoinToken)
 	MountGetJoinOptionsHandler(mux, h.GetJoinOptions)
 	MountGetClusterHandler(mux, h.GetCluster)
+	MountListClusterTasksHandler(mux, h.ListClusterTasks)
+	MountGetClusterTaskHandler(mux, h.GetClusterTask)
+	MountGetClusterTaskLogHandler(mux, h.GetClusterTaskLog)
 	MountListHostsHandler(mux, h.ListHosts)
 	MountGetHostHandler(mux, h.GetHost)
 	MountRemoveHostHandler(mux, h.RemoveHost)
@@ -468,6 +483,166 @@ func NewGetClusterHandler(
 		ctx = context.WithValue(ctx, goa.ServiceKey, "control-plane")
 		var err error
 		res, err := endpoint(ctx, nil)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountListClusterTasksHandler configures the mux to serve the "control-plane"
+// service "list-cluster-tasks" endpoint.
+func MountListClusterTasksHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/v1/cluster/tasks", f)
+}
+
+// NewListClusterTasksHandler creates a HTTP handler which loads the HTTP
+// request and calls the "control-plane" service "list-cluster-tasks" endpoint.
+func NewListClusterTasksHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeListClusterTasksRequest(mux, decoder)
+		encodeResponse = EncodeListClusterTasksResponse(encoder)
+		encodeError    = EncodeListClusterTasksError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "list-cluster-tasks")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "control-plane")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetClusterTaskHandler configures the mux to serve the "control-plane"
+// service "get-cluster-task" endpoint.
+func MountGetClusterTaskHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/v1/cluster/tasks/{task_id}", f)
+}
+
+// NewGetClusterTaskHandler creates a HTTP handler which loads the HTTP request
+// and calls the "control-plane" service "get-cluster-task" endpoint.
+func NewGetClusterTaskHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetClusterTaskRequest(mux, decoder)
+		encodeResponse = EncodeGetClusterTaskResponse(encoder)
+		encodeError    = EncodeGetClusterTaskError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get-cluster-task")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "control-plane")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetClusterTaskLogHandler configures the mux to serve the
+// "control-plane" service "get-cluster-task-log" endpoint.
+func MountGetClusterTaskLogHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/v1/cluster/tasks/{task_id}/logs", f)
+}
+
+// NewGetClusterTaskLogHandler creates a HTTP handler which loads the HTTP
+// request and calls the "control-plane" service "get-cluster-task-log"
+// endpoint.
+func NewGetClusterTaskLogHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetClusterTaskLogRequest(mux, decoder)
+		encodeResponse = EncodeGetClusterTaskLogResponse(encoder)
+		encodeError    = EncodeGetClusterTaskLogError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get-cluster-task-log")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "control-plane")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
 		if err != nil {
 			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
 				errhandler(ctx, w, err)

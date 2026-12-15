@@ -71,7 +71,7 @@ _use-test-config() {
 
 _choose-scope() {
 	# (j:\n:) joins the array with newlines
-	local scope_choice=$(echo "database\nhost" | sk)
+	local scope_choice=$(echo "database\nhost\ncluster" | sk)
 
 	if [[ -z "${scope_choice}" ]]; then
 		return 1
@@ -140,9 +140,17 @@ _choose-user() {
 _choose-task() {
 	local scope="$1"
 	local entity_id="$2"
+	local task_list_args
+	if [[ "${scope}" == "cluster" ]]; then
+		task_list_args=(--scope "${scope}")
+	else
+		task_list_args=(
+			--scope "${scope}"
+			--entity-id "${entity_id}"
+		)
+	fi
 	local task_choice=$(restish host-1 list-tasks \
-		--scope "${scope}" \
-		--entity-id "${entity_id}" \
+		"${task_list_args[@]}" \
 		| jq -c '.tasks[]?' \
 		| sk --preview 'echo {} | jq')
 
@@ -572,7 +580,7 @@ cp-follow-task() {
 		fi
 	fi
 
-	if [[ -z "${entity_id}" ]]; then
+	if [[ -z "${entity_id}" && "${scope}" != "cluster" ]]; then
 		local entity=$(_choose-${scope})
 
 		if [[ -z "${entity}" ]]; then
@@ -596,13 +604,22 @@ cp-follow-task() {
 	local task_status
 	local last_entry_id
 	local next_last_entry_id
+	local task_log_args
+
+	if [[ "${scope}" == "cluster" ]]; then
+		task_log_args=("${task_id}")
+	else
+		task_log_args=(
+			"${entity_id}"
+			"${task_id}"
+		)
+	fi
 
 	while :; do
 		# Get next set of entries
         resp=$(restish host-1 \
             get-${scope}-task-log \
-            ${entity_id} \
-            ${task_id} \
+            "${task_log_args[@]}" \
             --after-entry-id "${last_entry_id}")
 
         # Print entries

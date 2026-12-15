@@ -268,6 +268,282 @@
         ]
       }
     },
+    "/v1/cluster/tasks": {
+      "get": {
+        "tags": [
+          "Cluster"
+        ],
+        "summary": "List cluster tasks",
+        "description": "Lists all tasks for the cluster.",
+        "operationId": "control-plane#list-cluster-tasks",
+        "parameters": [
+          {
+            "name": "after_task_id",
+            "in": "query",
+            "description": "ID of the task to start from.",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum number of tasks to return.",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "name": "sort_order",
+            "in": "query",
+            "description": "Sort order for the tasks.",
+            "required": false,
+            "type": "string",
+            "enum": [
+              "asc",
+              "ascend",
+              "ascending",
+              "desc",
+              "descend",
+              "descending"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK response.",
+            "schema": {
+              "$ref": "#/definitions/ListClusterTasksResponse",
+              "required": [
+                "tasks"
+              ]
+            }
+          },
+          "400": {
+            "description": "Bad Request response.",
+            "schema": {
+              "$ref": "#/definitions/APIError",
+              "required": [
+                "name",
+                "message"
+              ]
+            }
+          },
+          "409": {
+            "description": "Conflict response.",
+            "schema": {
+              "$ref": "#/definitions/APIError",
+              "required": [
+                "name",
+                "message"
+              ]
+            }
+          },
+          "500": {
+            "description": "Internal Server Error response.",
+            "schema": {
+              "$ref": "#/definitions/APIError",
+              "required": [
+                "name",
+                "message"
+              ]
+            }
+          },
+          "default": {
+            "description": "Unexpected error response",
+            "schema": {
+              "$ref": "#/definitions/APIError"
+            }
+          }
+        },
+        "schemes": [
+          "http"
+        ]
+      }
+    },
+    "/v1/cluster/tasks/{task_id}": {
+      "get": {
+        "tags": [
+          "Cluster"
+        ],
+        "summary": "Get cluster task",
+        "description": "Returns information about a particular task for the cluster.",
+        "operationId": "control-plane#get-cluster-task",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "description": "ID of the task to get.",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK response.",
+            "schema": {
+              "$ref": "#/definitions/Task",
+              "required": [
+                "scope",
+                "entity_id",
+                "task_id",
+                "created_at",
+                "type",
+                "status"
+              ]
+            }
+          },
+          "400": {
+            "description": "Bad Request response.",
+            "schema": {
+              "$ref": "#/definitions/APIError",
+              "required": [
+                "name",
+                "message"
+              ]
+            }
+          },
+          "404": {
+            "description": "Not Found response.",
+            "schema": {
+              "$ref": "#/definitions/APIError",
+              "required": [
+                "name",
+                "message"
+              ]
+            }
+          },
+          "409": {
+            "description": "Conflict response.",
+            "schema": {
+              "$ref": "#/definitions/APIError",
+              "required": [
+                "name",
+                "message"
+              ]
+            }
+          },
+          "500": {
+            "description": "Internal Server Error response.",
+            "schema": {
+              "$ref": "#/definitions/APIError",
+              "required": [
+                "name",
+                "message"
+              ]
+            }
+          },
+          "default": {
+            "description": "Unexpected error response",
+            "schema": {
+              "$ref": "#/definitions/APIError"
+            }
+          }
+        },
+        "schemes": [
+          "http"
+        ]
+      }
+    },
+    "/v1/cluster/tasks/{task_id}/logs": {
+      "get": {
+        "tags": [
+          "Cluster"
+        ],
+        "summary": "Get cluster task logs",
+        "description": "Returns the log of a particular task for the cluster.",
+        "operationId": "control-plane#get-cluster-task-log",
+        "parameters": [
+          {
+            "name": "after_entry_id",
+            "in": "query",
+            "description": "ID of the entry to start from.",
+            "required": false,
+            "type": "string",
+            "format": "uuid"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Maximum number of entries to return.",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "name": "task_id",
+            "in": "path",
+            "description": "ID of the task to get the logs for.",
+            "required": true,
+            "type": "string",
+            "format": "uuid"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK response.",
+            "schema": {
+              "$ref": "#/definitions/TaskLog",
+              "required": [
+                "scope",
+                "entity_id",
+                "task_id",
+                "task_status",
+                "entries"
+              ]
+            }
+          },
+          "400": {
+            "description": "Bad Request response.",
+            "schema": {
+              "$ref": "#/definitions/APIError",
+              "required": [
+                "name",
+                "message"
+              ]
+            }
+          },
+          "404": {
+            "description": "Not Found response.",
+            "schema": {
+              "$ref": "#/definitions/APIError",
+              "required": [
+                "name",
+                "message"
+              ]
+            }
+          },
+          "409": {
+            "description": "Conflict response.",
+            "schema": {
+              "$ref": "#/definitions/APIError",
+              "required": [
+                "name",
+                "message"
+              ]
+            }
+          },
+          "500": {
+            "description": "Internal Server Error response.",
+            "schema": {
+              "$ref": "#/definitions/APIError",
+              "required": [
+                "name",
+                "message"
+              ]
+            }
+          },
+          "default": {
+            "description": "Unexpected error response",
+            "schema": {
+              "$ref": "#/definitions/APIError"
+            }
+          }
+        },
+        "schemes": [
+          "http"
+        ]
+      }
+    },
     "/v1/databases": {
       "get": {
         "tags": [
@@ -2379,12 +2655,13 @@
           {
             "name": "scope",
             "in": "query",
-            "description": "Optional scope to filter tasks (database or host).",
+            "description": "Optional scope to filter tasks (database, host or cluster).",
             "required": false,
             "type": "string",
             "enum": [
               "database",
-              "host"
+              "host",
+              "cluster"
             ]
           },
           {
@@ -6408,7 +6685,7 @@
         "state": {
           "type": "string",
           "description": "Current state of the database.",
-          "example": "unknown",
+          "example": "deleting",
           "enum": [
             "creating",
             "modifying",
@@ -7090,7 +7367,7 @@
         "created_at": {
           "type": "string",
           "description": "The time that the instance was created.",
-          "example": "2000-04-29T09:31:53Z",
+          "example": "2014-10-05T16:37:36Z",
           "format": "date-time"
         },
         "error": {
@@ -7143,7 +7420,7 @@
         "updated_at": {
           "type": "string",
           "description": "The time that the instance was last modified.",
-          "example": "1977-02-11T08:26:00Z",
+          "example": "1986-03-20T02:12:38Z",
           "format": "date-time"
         }
       },
@@ -7364,6 +7641,57 @@
         "provider_node",
         "name",
         "status"
+      ]
+    },
+    "ListClusterTasksResponse": {
+      "title": "ListClusterTasksResponse",
+      "type": "object",
+      "properties": {
+        "tasks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Task"
+          },
+          "description": "The tasks for the cluster.",
+          "example": [
+            {
+              "completed_at": "2025-06-18T16:52:35Z",
+              "created_at": "2025-06-18T16:52:05Z",
+              "database_id": "storefront",
+              "entity_id": "storefront",
+              "scope": "database",
+              "status": "completed",
+              "task_id": "019783f4-75f4-71e7-85a3-c9b96b345d77",
+              "type": "create"
+            },
+            {
+              "completed_at": "2025-06-18T16:52:35Z",
+              "created_at": "2025-06-18T16:52:05Z",
+              "database_id": "storefront",
+              "entity_id": "storefront",
+              "scope": "database",
+              "status": "completed",
+              "task_id": "019783f4-75f4-71e7-85a3-c9b96b345d77",
+              "type": "create"
+            }
+          ]
+        }
+      },
+      "example": {
+        "tasks": [
+          {
+            "completed_at": "2026-12-14T17:54:36Z",
+            "created_at": "2026-12-14T17:24:28Z",
+            "entity_id": "7a3e5b2c-1d4f-4e6a-9b8c-0d1e2f3a4b5c",
+            "scope": "cluster",
+            "status": "completed",
+            "task_id": "019b1e2a-5f6b-7c8d-9e0f-1a2b3c4d5e6f",
+            "type": "rotate_ca"
+          }
+        ]
+      },
+      "required": [
+        "tasks"
       ]
     },
     "ListDatabaseTasksResponse": {
@@ -8179,6 +8507,69 @@
                   "stability": "stable"
                 }
               ]
+            },
+            {
+              "client_addresses": [
+                "10.24.34.2",
+                "i-0123456789abcdef.ec2.internal"
+              ],
+              "cohort": {
+                "control_available": true,
+                "member_id": "lah4bsznw6kc0hp7biylmmmll",
+                "type": "swarm"
+              },
+              "cpus": 4,
+              "data_dir": "/data",
+              "default_pgedge_version": {
+                "postgres_version": "17.6",
+                "spock_version": "5",
+                "stability": "stable"
+              },
+              "etcd_mode": "server",
+              "id": "76f9b8c0-4958-11f0-a489-3bb29577c696",
+              "memory": "16GiB",
+              "orchestrator": "swarm",
+              "peer_addresses": [
+                "10.24.34.2",
+                "i-0123456789abcdef.ec2.internal"
+              ],
+              "status": {
+                "components": {
+                  "Id dolorem rerum labore commodi.": {
+                    "details": {
+                      "alarms": [
+                        "3: NOSPACE"
+                      ]
+                    },
+                    "error": "failed to connect to etcd",
+                    "healthy": false
+                  }
+                },
+                "state": "available",
+                "updated_at": "2021-07-01T12:34:56Z"
+              },
+              "supported_pgedge_versions": [
+                {
+                  "postgres_version": "17.6",
+                  "spock_version": "5",
+                  "stability": "stable"
+                },
+                {
+                  "postgres_version": "17.6",
+                  "spock_version": "5",
+                  "stability": "stable"
+                },
+                {
+                  "postgres_version": "17.6",
+                  "spock_version": "5",
+                  "stability": "stable"
+                },
+                {
+                  "postgres_version": "17.6",
+                  "spock_version": "5",
+                  "stability": "stable"
+                }
+              ]
             }
           ]
         }
@@ -8337,6 +8728,16 @@
           },
           "description": "The tasks for the given entity.",
           "example": [
+            {
+              "completed_at": "2025-06-18T16:52:35Z",
+              "created_at": "2025-06-18T16:52:05Z",
+              "database_id": "storefront",
+              "entity_id": "storefront",
+              "scope": "database",
+              "status": "completed",
+              "task_id": "019783f4-75f4-71e7-85a3-c9b96b345d77",
+              "type": "create"
+            },
             {
               "completed_at": "2025-06-18T16:52:35Z",
               "created_at": "2025-06-18T16:52:05Z",
@@ -8569,6 +8970,26 @@
               "status": "completed",
               "task_id": "019783f4-75f4-71e7-85a3-c9b96b345d77",
               "type": "create"
+            },
+            {
+              "completed_at": "2025-06-18T16:52:35Z",
+              "created_at": "2025-06-18T16:52:05Z",
+              "database_id": "storefront",
+              "entity_id": "storefront",
+              "scope": "database",
+              "status": "completed",
+              "task_id": "019783f4-75f4-71e7-85a3-c9b96b345d77",
+              "type": "create"
+            },
+            {
+              "completed_at": "2025-06-18T16:52:35Z",
+              "created_at": "2025-06-18T16:52:05Z",
+              "database_id": "storefront",
+              "entity_id": "storefront",
+              "scope": "database",
+              "status": "completed",
+              "task_id": "019783f4-75f4-71e7-85a3-c9b96b345d77",
+              "type": "create"
             }
           ]
         }
@@ -8585,16 +9006,6 @@
           "type": "create"
         },
         "update_database_tasks": [
-          {
-            "completed_at": "2025-06-18T16:52:35Z",
-            "created_at": "2025-06-18T16:52:05Z",
-            "database_id": "storefront",
-            "entity_id": "storefront",
-            "scope": "database",
-            "status": "completed",
-            "task_id": "019783f4-75f4-71e7-85a3-c9b96b345d77",
-            "type": "create"
-          },
           {
             "completed_at": "2025-06-18T16:52:35Z",
             "created_at": "2025-06-18T16:52:05Z",
@@ -8735,7 +9146,7 @@
           "type": "array",
           "items": {
             "type": "string",
-            "example": "Et reprehenderit et nam quo qui."
+            "example": "Et et reprehenderit et nam quo."
           },
           "description": "The nodes to restore. Defaults to all nodes if empty or unspecified.",
           "example": [
@@ -8776,6 +9187,16 @@
           },
           "description": "The tasks that will restore each database node.",
           "example": [
+            {
+              "completed_at": "2025-06-18T16:52:35Z",
+              "created_at": "2025-06-18T16:52:05Z",
+              "database_id": "storefront",
+              "entity_id": "storefront",
+              "scope": "database",
+              "status": "completed",
+              "task_id": "019783f4-75f4-71e7-85a3-c9b96b345d77",
+              "type": "create"
+            },
             {
               "completed_at": "2025-06-18T16:52:35Z",
               "created_at": "2025-06-18T16:52:05Z",
@@ -9754,7 +10175,7 @@
         },
         "entity_id": {
           "type": "string",
-          "description": "The entity ID (database_id or host_id) that this task belongs to.",
+          "description": "The entity ID (database_id, host_id or cluster_id) that this task belongs to.",
           "example": "02f1a7db-fca8-4521-b57a-2a375c1ced51"
         },
         "error": {
@@ -9785,11 +10206,12 @@
         },
         "scope": {
           "type": "string",
-          "description": "The scope of the task (database or host).",
+          "description": "The scope of the task (database, host or cluster).",
           "example": "database",
           "enum": [
             "database",
-            "host"
+            "host",
+            "cluster"
           ]
         },
         "status": {
@@ -9848,7 +10270,7 @@
         },
         "entity_id": {
           "type": "string",
-          "description": "The entity ID (database_id or host_id) that this task log belongs to.",
+          "description": "The entity ID (database_id, host_id or cluster_id) that this task log belongs to.",
           "example": "02f1a7db-fca8-4521-b57a-2a375c1ced51"
         },
         "entries": {
@@ -9858,22 +10280,6 @@
           },
           "description": "Entries in the task log.",
           "example": [
-            {
-              "fields": {
-                "option.enabled": true,
-                "status": "creating"
-              },
-              "message": "task started",
-              "timestamp": "2025-05-29T15:43:13Z"
-            },
-            {
-              "fields": {
-                "option.enabled": true,
-                "status": "creating"
-              },
-              "message": "task started",
-              "timestamp": "2025-05-29T15:43:13Z"
-            },
             {
               "fields": {
                 "option.enabled": true,
@@ -9899,11 +10305,12 @@
         },
         "scope": {
           "type": "string",
-          "description": "The scope of the task (database or host).",
+          "description": "The scope of the task (database, host or cluster).",
           "example": "database",
           "enum": [
             "database",
-            "host"
+            "host",
+            "cluster"
           ]
         },
         "task_id": {
