@@ -14,6 +14,7 @@ const (
 	JobStatusFailed    = "failed"
 
 	WorkflowCreatePgBackRestBackup = "CreatePgBackRestBackup"
+	WorkflowRotateCA               = "RotateCA"
 )
 
 type StoredScheduledJob struct {

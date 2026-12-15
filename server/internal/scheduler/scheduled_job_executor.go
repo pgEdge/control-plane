@@ -4,8 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
+	"github.com/rs/zerolog"
+
+	"github.com/pgEdge/control-plane/server/internal/certificates"
+	"github.com/pgEdge/control-plane/server/internal/cluster"
 	"github.com/pgEdge/control-plane/server/internal/database"
+	"github.com/pgEdge/control-plane/server/internal/host"
 	"github.com/pgEdge/control-plane/server/internal/pgbackrest"
 	"github.com/pgEdge/control-plane/server/internal/workflows"
 )
@@ -15,14 +21,31 @@ type WorkflowExecutor interface {
 }
 
 type DefaultWorkflowExecutor struct {
+	logger      zerolog.Logger
 	workflowSvc *workflows.Service
 	dbSvc       *database.Service
+	caRotation  caRotationDeps
 }
 
-func NewDefaultWorkflowExecutor(wf *workflows.Service, dbSvc *database.Service) *DefaultWorkflowExecutor {
+func NewDefaultWorkflowExecutor(
+	logger zerolog.Logger,
+	wf *workflows.Service,
+	dbSvc *database.Service,
+	certSvc *certificates.Service,
+	hostSvc *host.Service,
+	clusterSvc *cluster.Service,
+) *DefaultWorkflowExecutor {
 	return &DefaultWorkflowExecutor{
+		logger:      logger,
 		workflowSvc: wf,
 		dbSvc:       dbSvc,
+		caRotation: caRotationDeps{
+			certs:     certSvc,
+			hosts:     hostSvc,
+			databases: dbSvc,
+			clusters:  clusterSvc,
+			workflows: wf,
+		},
 	}
 }
 
@@ -64,6 +87,9 @@ func (e *DefaultWorkflowExecutor) Execute(ctx context.Context, workflowName stri
 			},
 		)
 		return err
+
+	case WorkflowRotateCA:
+		return rotateCAIfNeeded(ctx, e.logger, e.caRotation, time.Now())
 
 	default:
 		return fmt.Errorf("unknown workflow: %s", workflowName)

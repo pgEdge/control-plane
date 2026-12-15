@@ -156,3 +156,35 @@ func TestSystemDInstanceDataBaseDir(t *testing.T) {
 		})
 	}
 }
+
+func TestCertificateRotationScheduleValidate(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		schedule string
+		valid    bool
+	}{
+		{"default", "0 3 * * *", true},
+		{"weekly", "30 1 * * 0", true},
+		{"descriptor", "@daily", true},
+		{"empty", "", false},
+		{"seconds field", "0 0 3 * * *", false},
+		{"invalid", "not a cron", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, err := DefaultConfig()
+			if !assert.NoError(t, err) {
+				return
+			}
+			cfg.HostID = "host-1"
+			cfg.DataDir = "/data"
+			cfg.CertificateRotationSchedule = tc.schedule
+
+			err = cfg.Validate()
+			if tc.valid {
+				assert.NoError(t, err)
+			} else {
+				assert.ErrorContains(t, err, "certificate_rotation_schedule")
+			}
+		})
+	}
+}

@@ -202,6 +202,10 @@ func (a *App) runInitialized(parentCtx context.Context) error {
 	if err := schedulerSvc.Start(a.serviceCtx); err != nil {
 		return handleError(fmt.Errorf("failed to start scheduler service: %w", err))
 	}
+	rotationJob := scheduler.CertificateRotationJob(a.cfg.CertificateRotationSchedule)
+	if err := schedulerSvc.ScheduleLocalJob(a.serviceCtx, rotationJob); err != nil {
+		return handleError(fmt.Errorf("failed to register certificate rotation job: %w", err))
+	}
 
 	restarter, err := do.Invoke[*restart.Requester](a.i)
 	if err != nil {

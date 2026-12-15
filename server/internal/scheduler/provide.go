@@ -6,9 +6,12 @@ import (
 	"github.com/samber/do"
 	clientv3 "go.etcd.io/etcd/client/v3"
 
+	"github.com/pgEdge/control-plane/server/internal/certificates"
+	"github.com/pgEdge/control-plane/server/internal/cluster"
 	"github.com/pgEdge/control-plane/server/internal/config"
 	"github.com/pgEdge/control-plane/server/internal/database"
 	"github.com/pgEdge/control-plane/server/internal/election"
+	"github.com/pgEdge/control-plane/server/internal/host"
 	"github.com/pgEdge/control-plane/server/internal/logging"
 	"github.com/pgEdge/control-plane/server/internal/workflows"
 )
@@ -89,6 +92,29 @@ func provideExecutor(i *do.Injector) {
 		if err != nil {
 			return nil, err
 		}
-		return NewDefaultWorkflowExecutor(workflowSvc, dbSvc), nil
+		certSvc, err := do.Invoke[*certificates.Service](i)
+		if err != nil {
+			return nil, err
+		}
+		hostSvc, err := do.Invoke[*host.Service](i)
+		if err != nil {
+			return nil, err
+		}
+		clusterSvc, err := do.Invoke[*cluster.Service](i)
+		if err != nil {
+			return nil, err
+		}
+		loggerFactory, err := do.Invoke[*logging.Factory](i)
+		if err != nil {
+			return nil, err
+		}
+		return NewDefaultWorkflowExecutor(
+			loggerFactory.Logger(logging.ComponentSchedulerService),
+			workflowSvc,
+			dbSvc,
+			certSvc,
+			hostSvc,
+			clusterSvc,
+		), nil
 	})
 }

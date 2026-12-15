@@ -5,6 +5,22 @@ certificates used between Control Plane servers, etcd, and Postgres. Rotating
 the CA replaces it with a new P-384 CA that's valid for three years and
 reissues every certificate it signed.
 
+## Automatic Rotation
+
+Every day at 03:00 UTC, the Control Plane checks whether the CA needs rotating
+and starts a rotation if it does. To run the check at a different time, set
+[`certificate_rotation_schedule`](../installation/configuration.md) to a cron
+expression on every host. A CA needs rotating when less than half of its
+lifetime remains, or when it uses a P-256 key. Clusters created before the move
+to P-384 have P-256 CAs, so they rotate to a P-384 CA within a day of every host
+being upgraded.
+
+The check skips that day's rotation if any of the conditions in
+[Before You Start](#before-you-start) isn't met, and tries again the next day.
+It logs each skipped rotation as a warning, or as an error once less than a
+quarter of the CA's lifetime remains. You can also start a rotation yourself at
+any time.
+
 ## Before You Start
 
 - Every host must be reachable and running a Control Plane version that
@@ -68,7 +84,8 @@ server.
 
 Fix the cause of the failure, then start the rotation again. If the rotation
 failed before it removed the old CA, the new rotation picks up where the failed
-one stopped.
+one stopped. If the CA still needs rotating, the daily check starts the rotation
+again for you.
 
 If it failed after it removed the old CA, while updating the hosts and
 databases in the last round, starting again runs a full new rotation with a
