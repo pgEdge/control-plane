@@ -17,6 +17,13 @@ import (
 // mcpContainerUID is the UID of the MCP container user.
 const mcpContainerUID = 1001
 
+// mcpHealthCheckCommand probes the MCP server's unauthenticated /health
+// endpoint. MCP images up to 1.1.0 are based on UBI, which ships curl but
+// not wget; from 1.2.0 they are based on Alpine, which ships BusyBox wget
+// but not curl. Trying wget first and falling back to curl works on both.
+const mcpHealthCheckCommand = "wget -q -O /dev/null http://127.0.0.1:8080/health || " +
+	"curl -fsS -o /dev/null http://127.0.0.1:8080/health || exit 1"
+
 // ragContainerUID is the UID of the RAG server container user.
 const ragContainerUID = 1001
 
@@ -206,7 +213,7 @@ func ServiceContainerSpec(opts *ServiceContainerSpecOptions) (swarm.ServiceSpec,
 		// without forcing a restart.
 		env = []string{"PGEDGE_CONFIG_VERSION=" + serviceConfigHash(opts.ServiceSpec.Config)}
 		healthcheck = &container.HealthConfig{
-			Test:        []string{"CMD-SHELL", "curl -f http://localhost:8080/health || exit 1"},
+			Test:        []string{"CMD-SHELL", mcpHealthCheckCommand},
 			StartPeriod: serviceHealthCheckStartPeriod,
 			Interval:    serviceHealthCheckInterval,
 			Timeout:     serviceHealthCheckTimeout,

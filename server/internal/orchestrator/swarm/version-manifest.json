@@ -205,6 +205,11 @@
       {
         "version": "1.1.0",
         "image": "postgres-mcp:1.1.0",
+        "stability": "stable"
+      },
+      {
+        "version": "1.2.0",
+        "image": "postgres-mcp:1.2.0",
         "stability": "stable",
         "default": true
       }
