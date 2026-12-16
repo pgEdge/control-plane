@@ -60,6 +60,7 @@ type Host struct {
 	// DefaultServiceVersions maps each service type to the version that
 	// "latest" resolves to on this host.
 	DefaultServiceVersions map[string]string
+	ControlPlaneVersion    string
 }
 
 // ServiceVersionLatest is the service version that resolves to the default
@@ -134,6 +135,7 @@ func fromStorage(host *StoredHost, status *StoredHostStatus) (*Host, error) {
 		DefaultPgEdgeVersion:    host.DefaultPgEdgeVersion,
 		SupportedServices:       host.SupportedServices,
 		DefaultServiceVersions:  host.DefaultServiceVersions,
+		ControlPlaneVersion:     host.ControlPlaneVersion,
 		Status: &HostStatus{
 			UpdatedAt:  status.UpdatedAt,
 			State:      status.State,
@@ -185,6 +187,7 @@ func toStorage(host *Host) *StoredHost {
 		SupportedPgEdgeVersions: host.SupportedPgEdgeVersions,
 		SupportedServices:       host.SupportedServices,
 		DefaultServiceVersions:  host.DefaultServiceVersions,
+		ControlPlaneVersion:     host.ControlPlaneVersion,
 	}
 }
 

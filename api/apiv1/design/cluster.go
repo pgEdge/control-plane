@@ -166,3 +166,12 @@ var ClusterJoinOptions = g.Type("ClusterJoinOptions", func() {
 
 	g.Required("leader", "credentials")
 })
+
+var RotateCAResponse = g.Type("RotateCAResponse", func() {
+	g.Description("Response containing the CA rotation task")
+	g.Attribute("task", Task, func() {
+		g.Description("Task representing the CA rotation")
+		g.Meta("struct:tag:json", "task")
+	})
+	g.Required("task")
+})

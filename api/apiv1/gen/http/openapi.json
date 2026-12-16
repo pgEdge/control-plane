@@ -268,6 +268,56 @@
         ]
       }
     },
+    "/v1/cluster/rotate-ca": {
+      "post": {
+        "tags": [
+          "Cluster"
+        ],
+        "summary": "Rotate certificate authority",
+        "description": "Replaces the cluster's internal certificate authority and reissues every certificate it signed. Each Control Plane server restarts twice, one at a time, and each database is updated three times. Every host must be reachable and upgraded to a version that supports rotation.",
+        "operationId": "control-plane#rotate-ca",
+        "responses": {
+          "200": {
+            "description": "OK response.",
+            "schema": {
+              "$ref": "#/definitions/RotateCAResponse",
+              "required": [
+                "task"
+              ]
+            }
+          },
+          "409": {
+            "description": "Conflict response.",
+            "schema": {
+              "$ref": "#/definitions/APIError",
+              "required": [
+                "name",
+                "message"
+              ]
+            }
+          },
+          "500": {
+            "description": "Internal Server Error response.",
+            "schema": {
+              "$ref": "#/definitions/APIError",
+              "required": [
+                "name",
+                "message"
+              ]
+            }
+          },
+          "default": {
+            "description": "Unexpected error response",
+            "schema": {
+              "$ref": "#/definitions/APIError"
+            }
+          }
+        },
+        "schemes": [
+          "http"
+        ]
+      }
+    },
     "/v1/cluster/tasks": {
       "get": {
         "tags": [
@@ -7100,6 +7150,11 @@
         "cohort": {
           "$ref": "#/definitions/HostCohort"
         },
+        "control_plane_version": {
+          "type": "string",
+          "description": "The version of the Control Plane server running on this host. Empty for hosts running versions that didn't report it.",
+          "example": "v1.2.0"
+        },
         "cpus": {
           "type": "integer",
           "description": "The number of CPUs on this host.",
@@ -7195,6 +7250,7 @@
           "member_id": "lah4bsznw6kc0hp7biylmmmll",
           "type": "swarm"
         },
+        "control_plane_version": "v1.2.0",
         "cpus": 4,
         "data_dir": "/data",
         "default_pgedge_version": {
@@ -8392,6 +8448,7 @@
                 "member_id": "lah4bsznw6kc0hp7biylmmmll",
                 "type": "swarm"
               },
+              "control_plane_version": "v1.2.0",
               "cpus": 4,
               "data_dir": "/data",
               "default_pgedge_version": {
@@ -8455,6 +8512,7 @@
                 "member_id": "lah4bsznw6kc0hp7biylmmmll",
                 "type": "swarm"
               },
+              "control_plane_version": "v1.2.0",
               "cpus": 4,
               "data_dir": "/data",
               "default_pgedge_version": {
@@ -8518,6 +8576,7 @@
                 "member_id": "lah4bsznw6kc0hp7biylmmmll",
                 "type": "swarm"
               },
+              "control_plane_version": "v1.2.0",
               "cpus": 4,
               "data_dir": "/data",
               "default_pgedge_version": {
@@ -9565,6 +9624,30 @@
       },
       "required": [
         "type"
+      ]
+    },
+    "RotateCAResponse": {
+      "title": "RotateCAResponse",
+      "type": "object",
+      "properties": {
+        "task": {
+          "$ref": "#/definitions/Task"
+        }
+      },
+      "example": {
+        "task": {
+          "completed_at": "2025-06-18T16:52:35Z",
+          "created_at": "2025-06-18T16:52:05Z",
+          "database_id": "storefront",
+          "entity_id": "storefront",
+          "scope": "database",
+          "status": "completed",
+          "task_id": "019783f4-75f4-71e7-85a3-c9b96b345d77",
+          "type": "create"
+        }
+      },
+      "required": [
+        "task"
       ]
     },
     "ServiceInstance": {

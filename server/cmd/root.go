@@ -27,6 +27,7 @@ import (
 	"github.com/pgEdge/control-plane/server/internal/orchestrator/systemd"
 	"github.com/pgEdge/control-plane/server/internal/ports"
 	"github.com/pgEdge/control-plane/server/internal/resource"
+	"github.com/pgEdge/control-plane/server/internal/restart"
 	"github.com/pgEdge/control-plane/server/internal/resource/migrations"
 	"github.com/pgEdge/control-plane/server/internal/scheduler"
 	"github.com/pgEdge/control-plane/server/internal/task"
@@ -82,6 +83,7 @@ func newRootCmd(i *do.Injector) *cobra.Command {
 			monitor.Provide(i)
 			ports.Provide(i)
 			resource.Provide(i)
+			restart.Provide(i)
 			migrations.Provide(i)
 			scheduler.Provide(i)
 			workflows.Provide(i)

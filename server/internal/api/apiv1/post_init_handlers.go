@@ -166,6 +166,36 @@ func (s *PostInitHandlers) GetCluster(ctx context.Context) (*api.Cluster, error)
 	return cluster, nil
 }
 
+func (s *PostInitHandlers) RotateCa(ctx context.Context) (*api.RotateCAResponse, error) {
+	if _, err := s.hostSvc.CheckRotationReady(ctx); err != nil {
+		return nil, apiErr(err)
+	}
+	// The workflow checks this again before each round, but failing here
+	// gives quicker feedback.
+	dbs, err := s.dbSvc.GetDatabases(ctx)
+	if err != nil {
+		return nil, apiErr(err)
+	}
+	for _, db := range dbs {
+		if !database.DatabaseStateModifiable(db.RawState) {
+			return nil, newAPIError(errDatabaseNotModifiable, fmt.Sprintf("database '%s' is %s", db.DatabaseID, db.RawState))
+		}
+	}
+
+	clusterID, err := s.clusterID(ctx)
+	if err != nil {
+		return nil, apiErr(err)
+	}
+	t, err := s.workflowSvc.RotateCA(ctx, clusterID)
+	if err != nil {
+		return nil, apiErr(err)
+	}
+
+	return &api.RotateCAResponse{
+		Task: taskToAPI(t),
+	}, nil
+}
+
 func (s *PostInitHandlers) ListClusterTasks(ctx context.Context, req *api.ListClusterTasksPayload) (*api.ListClusterTasksResponse, error) {
 	options, err := taskListOptionsFromCluster(req)
 	if err != nil {

@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/signal"
@@ -11,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/pgEdge/control-plane/server/internal/app"
+	"github.com/pgEdge/control-plane/server/internal/restart"
 )
 
 func newRunCommand(i *do.Injector) *cobra.Command {
@@ -28,7 +30,14 @@ func newRunCommand(i *do.Injector) *cobra.Command {
 				return fmt.Errorf("failed to initialize application: %w", err)
 			}
 
-			return a.Run(ctx)
+			err = a.Run(ctx)
+			if errors.Is(err, restart.ErrRequested) {
+				logger.Info().Msg("restarting")
+				err = restart.Reexec()
+				logger.Err(err).Msg("failed to restart in place, exiting so that the server can be restarted")
+				os.Exit(restart.ExitCode)
+			}
+			return err
 		},
 	}
 }

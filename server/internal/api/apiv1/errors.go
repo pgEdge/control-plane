@@ -26,6 +26,8 @@ const (
 	errServerError                = "server_error"
 	errDatabaseAlreadyExists      = "database_already_exists"
 	errOperationNotSupported      = "operation_not_supported"
+	errPartiallyUpgraded          = "partially_upgraded"
+	errHostUnreachable            = "host_unreachable"
 )
 
 var (
@@ -67,6 +69,10 @@ func apiErr(err error) error {
 		return newAPIError(errNotFound, err.Error())
 	case errors.Is(err, host.ErrHostNotFound):
 		return ErrHostNotFound
+	case errors.Is(err, host.ErrPartiallyUpgraded):
+		return newAPIError(errPartiallyUpgraded, err.Error())
+	case errors.Is(err, host.ErrHostUnreachable):
+		return newAPIError(errHostUnreachable, err.Error())
 	case errors.Is(err, task.ErrTaskNotFound):
 		return ErrTaskNotFound
 	case errors.Is(err, database.ErrDatabaseNotModifiable):

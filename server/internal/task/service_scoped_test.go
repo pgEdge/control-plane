@@ -72,12 +72,12 @@ func TestServiceScoped(t *testing.T) {
 		tsk, err := svc.CreateTask(t.Context(), task.Options{
 			Scope:     task.ScopeCluster,
 			ClusterID: "cluster-1",
-			Type:      testClusterTaskType,
+			Type:      task.TypeRotateCA,
 		})
 		require.NoError(t, err)
 		assert.Equal(t, task.ScopeCluster, tsk.Scope)
 		assert.Equal(t, "cluster-1", tsk.EntityID)
-		assert.Equal(t, testClusterTaskType, tsk.Type)
+		assert.Equal(t, task.TypeRotateCA, tsk.Type)
 
 		// Get task by scope and entity ID
 		retrieved, err := svc.GetTask(t.Context(), task.ScopeCluster, "cluster-1", tsk.TaskID)
@@ -121,7 +121,7 @@ func TestServiceScoped(t *testing.T) {
 		_, err = svc.CreateTask(t.Context(), task.Options{
 			Scope:     task.ScopeCluster,
 			ClusterID: "host-1",
-			Type:      testClusterTaskType,
+			Type:      task.TypeRotateCA,
 		})
 		require.NoError(t, err)
 
@@ -152,7 +152,7 @@ func TestServiceScoped(t *testing.T) {
 		require.NoError(t, err)
 		assert.Len(t, tasks, 1)
 		assert.Equal(t, task.ScopeCluster, tasks[0].Scope)
-		assert.Equal(t, testClusterTaskType, tasks[0].Type)
+		assert.Equal(t, task.TypeRotateCA, tasks[0].Type)
 	})
 
 	t.Run("Add and get task log", func(t *testing.T) {

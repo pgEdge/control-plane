@@ -261,6 +261,10 @@ func (s *PreInitHandlers) CancelDatabaseTask(ctx context.Context, req *api.Cance
 	return nil, ErrUninitialized
 }
 
+func (s *PreInitHandlers) RotateCa(ctx context.Context) (*api.RotateCAResponse, error) {
+	return nil, ErrUninitialized
+}
+
 func (s *PreInitHandlers) ListClusterTasks(ctx context.Context, req *api.ListClusterTasksPayload) (*api.ListClusterTasksResponse, error) {
 	return nil, ErrUninitialized
 }

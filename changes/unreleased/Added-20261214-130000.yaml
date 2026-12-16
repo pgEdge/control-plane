@@ -1,0 +1,3 @@
+kind: Added
+body: Added a `POST /v1/cluster/rotate-ca` endpoint that replaces the internal certificate authority with a new P-384 CA and reissues every certificate, restarting each Control Plane server one at a time. Hosts now report their Control Plane version.
+time: 2026-12-14T13:00:00.000000+00:00

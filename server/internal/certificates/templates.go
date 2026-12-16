@@ -5,7 +5,6 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"errors"
-	"fmt"
 	"net"
 
 	"github.com/pgEdge/control-plane/server/internal/ds"
@@ -59,14 +58,10 @@ func certMatchesTemplate(cert *x509.Certificate, template *x509.CertificateReque
 		certIPs.Equal(templateIPs)
 }
 
-func certPEMMatchesTemplate(certPEM []byte, template *x509.CertificateRequest) (bool, error) {
+func parseCertPEM(certPEM []byte) (*x509.Certificate, error) {
 	certBlock, _ := pem.Decode(certPEM)
 	if certBlock == nil || certBlock.Type != "CERTIFICATE" {
-		return false, errors.New("failed to decode certificate PEM")
+		return nil, errors.New("failed to decode certificate PEM")
 	}
-	cert, err := x509.ParseCertificate(certBlock.Bytes)
-	if err != nil {
-		return false, fmt.Errorf("failed to parse stored cert: %w", err)
-	}
-	return certMatchesTemplate(cert, template), nil
+	return x509.ParseCertificate(certBlock.Bytes)
 }

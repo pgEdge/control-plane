@@ -38,11 +38,9 @@ func clientConfig(cfg config.Config, logger zerolog.Logger, endpoints ...string)
 }
 
 func clientTLSConfig(dataDir string) (*tls.Config, error) {
-	clientCert, err := tls.LoadX509KeyPair(
-		filepath.Join(dataDir, "certificates", "etcd-user.crt"),
-		filepath.Join(dataDir, "certificates", "etcd-user.key"),
-	)
-	if err != nil {
+	certPath := filepath.Join(dataDir, "certificates", "etcd-user.crt")
+	keyPath := filepath.Join(dataDir, "certificates", "etcd-user.key")
+	if _, err := tls.LoadX509KeyPair(certPath, keyPath); err != nil {
 		return nil, fmt.Errorf("failed to read client cert: %w", err)
 	}
 	rootCA, err := os.ReadFile(filepath.Join(dataDir, "certificates", "ca.crt"))
@@ -55,8 +53,17 @@ func clientTLSConfig(dataDir string) (*tls.Config, error) {
 	}
 
 	return &tls.Config{
-		RootCAs:      certPool,
-		Certificates: []tls.Certificate{clientCert},
-		MinVersion:   tls.VersionTLS13,
+		RootCAs: certPool,
+		// The client cert is read on each handshake so that new connections
+		// use a cert that's been reissued during a CA rotation. The CA pool is
+		// only read at startup, so the server restarts to pick up a new one.
+		GetClientCertificate: func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+			cert, err := tls.LoadX509KeyPair(certPath, keyPath)
+			if err != nil {
+				return nil, fmt.Errorf("failed to read client cert: %w", err)
+			}
+			return &cert, nil
+		},
+		MinVersion: tls.VersionTLS13,
 	}, nil
 }

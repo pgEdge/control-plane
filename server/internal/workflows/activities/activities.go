@@ -21,10 +21,12 @@ type Activities struct {
 
 func (a *Activities) Register(work *worker.Worker) error {
 	errs := []error{
+		work.RegisterActivity(a.AdvanceCARotation),
 		work.RegisterActivity(a.ApplyEvent),
 		work.RegisterActivity(a.CancelRestart),
 		work.RegisterActivity(a.CancelSwitchover),
 		work.RegisterActivity(a.CheckClusterHealth),
+		work.RegisterActivity(a.CheckRotationReady),
 		work.RegisterActivity(a.CreatePgBackRestBackup),
 		work.RegisterActivity(a.DeleteDbEntities),
 		work.RegisterActivity(a.GenerateServiceInstanceResources),
@@ -41,8 +43,11 @@ func (a *Activities) Register(work *worker.Worker) error {
 		work.RegisterActivity(a.PersistPlanSummaries),
 		work.RegisterActivity(a.PersistState),
 		work.RegisterActivity(a.PlanRefresh),
+		work.RegisterActivity(a.PrepareDatabaseUpdates),
+		work.RegisterActivity(a.RefreshHostCertificates),
 		work.RegisterActivity(a.RemoveHost),
 		work.RegisterActivity(a.RemoveHostFromEtcd),
+		work.RegisterActivity(a.RestartHost),
 		work.RegisterActivity(a.RestartInstance),
 		work.RegisterActivity(a.SelectCandidate),
 		work.RegisterActivity(a.StartInstance),
@@ -51,6 +56,7 @@ func (a *Activities) Register(work *worker.Worker) error {
 		work.RegisterActivity(a.UpdatePlannedInstanceStates),
 		work.RegisterActivity(a.UpdateTask),
 		work.RegisterActivity(a.ValidateInstanceSpecs),
+		work.RegisterActivity(a.WaitForHostRestart),
 		work.RegisterActivity(a.WaitForRestartComplete),
 	}
 	return errors.Join(errs...)

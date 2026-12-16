@@ -51,4 +51,8 @@ type Etcd interface {
 	JoinToken() (string, error)
 	VerifyJoinToken(in string) error
 	ChangeMode(ctx context.Context, mode config.EtcdMode) (Etcd, error)
+	// WriteHostCertificates reloads the CAs, rewrites this host's etcd
+	// certificates, and reports whether the server must restart to load the
+	// CA bundle.
+	WriteHostCertificates(ctx context.Context) (bool, error)
 }

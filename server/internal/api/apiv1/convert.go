@@ -106,6 +106,7 @@ func hostToAPI(h *host.Host) *api.Host {
 		Cohort:                  cohort,
 		ID:                      api.Identifier(h.ID),
 		EtcdMode:                utils.NillablePointerTo(string(h.EtcdMode)),
+		ControlPlaneVersion:     utils.NillablePointerTo(h.ControlPlaneVersion),
 		DefaultPgedgeVersion:    pgEdgeVersionToAPI(h.DefaultPgEdgeVersion),
 		SupportedPgedgeVersions: supportedVersions,
 		Status: &api.HostStatus{

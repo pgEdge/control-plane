@@ -32,6 +32,8 @@ var _ = g.API("control-plane", func() {
 	g.Error("operation_already_in_progress", APIError)
 	g.Error("server_error", APIError)
 	g.Error("operation_not_supported", APIError)
+	g.Error("partially_upgraded", APIError)
+	g.Error("host_unreachable", APIError)
 	g.HTTP(func() {
 		g.Response("host_already_in_cluster", http.StatusConflict)
 		g.Response("cluster_not_initialized", http.StatusConflict)
@@ -42,6 +44,8 @@ var _ = g.API("control-plane", func() {
 		g.Response("operation_already_in_progress", http.StatusConflict)
 		g.Response("server_error", http.StatusInternalServerError)
 		g.Response("operation_not_supported", http.StatusBadRequest)
+		g.Response("partially_upgraded", http.StatusConflict)
+		g.Response("host_unreachable", http.StatusConflict)
 	})
 })
 
@@ -134,6 +138,23 @@ var _ = g.Service("control-plane", func() {
 
 		g.HTTP(func() {
 			g.GET("/v1/cluster")
+
+			g.Meta("openapi:tag:Cluster")
+		})
+	})
+
+	g.Method("rotate-ca", func() {
+		g.Description("Replaces the cluster's internal certificate authority and reissues every certificate it signed. Each Control Plane server restarts twice, one at a time, and each database is updated three times. Every host must be reachable and upgraded to a version that supports rotation.")
+		g.Meta("openapi:summary", "Rotate certificate authority")
+		g.Result(RotateCAResponse)
+		g.Error("cluster_not_initialized")
+		g.Error("database_not_modifiable")
+		g.Error("host_unreachable")
+		g.Error("operation_already_in_progress")
+		g.Error("partially_upgraded")
+
+		g.HTTP(func() {
+			g.POST("/v1/cluster/rotate-ca")
 
 			g.Meta("openapi:tag:Cluster")
 		})

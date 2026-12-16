@@ -1,6 +1,7 @@
 package certificates
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/tls"
@@ -8,6 +9,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/pgEdge/control-plane/server/internal/storage"
@@ -19,9 +21,18 @@ var (
 	certificateDuration = time.Until(time.Now().AddDate(20, 0, 0))
 )
 
+// ErrNoRotationInProgress is returned when a rotation step runs before the
+// rotation has begun.
+var ErrNoRotationInProgress = errors.New("no CA rotation is in progress")
+
 type Service struct {
-	ca    *RootCA
 	store *Store
+
+	mu sync.RWMutex
+	ca *RootCA
+	// next and stage are only set while a CA rotation is in progress.
+	next  *RootCA
+	stage RotationStage
 }
 
 func NewService(store *Store) *Service {
@@ -31,38 +42,200 @@ func NewService(store *Store) *Service {
 }
 
 func (s *Service) Start(ctx context.Context) error {
-	stored, err := s.store.CA.Get().Exec(ctx)
-	if err == nil {
-		ca, err := StoredToRootCA(stored)
-		if err != nil {
-			return fmt.Errorf("failed to unmarshal stored CA: %w", err)
+	_, err := s.store.CA.Get().Exec(ctx)
+	if errors.Is(err, storage.ErrNotFound) {
+		if err := s.createCA(ctx); err != nil {
+			return err
 		}
-		s.ca = ca
-		return nil
-	}
-	if !errors.Is(err, storage.ErrNotFound) {
+	} else if err != nil {
 		return fmt.Errorf("failed to fetch CA: %w", err)
 	}
+
+	return s.Reload(ctx)
+}
+
+func (s *Service) createCA(ctx context.Context) error {
 	ca, err := CreateRootCA()
 	if err != nil {
 		return fmt.Errorf("failed to create CA: %w", err)
 	}
-	stored, err = RootCAToStored(ca)
+	stored, err := RootCAToStored(ca)
 	if err != nil {
 		return fmt.Errorf("failed to marshal CA: %w", err)
 	}
 	if err := s.store.CA.Create(stored).Exec(ctx); err != nil {
 		return fmt.Errorf("failed to store CA: %w", err)
 	}
-	s.ca = ca
 	return nil
 }
 
+// Reload reads the CAs from storage. Every server must reload after each
+// change to an in-progress rotation.
+func (s *Service) Reload(ctx context.Context) error {
+	// The next CA is read first so that a rotation completing between the two
+	// reads leaves the new CA in both fields, rather than dropping it.
+	var next *RootCA
+	var stage RotationStage
+	storedNext, err := s.store.CA.GetNext().Exec(ctx)
+	switch {
+	case errors.Is(err, storage.ErrNotFound):
+	case err != nil:
+		return fmt.Errorf("failed to fetch next CA: %w", err)
+	default:
+		next, err = StoredToRootCA(storedNext)
+		if err != nil {
+			return fmt.Errorf("failed to unmarshal next CA: %w", err)
+		}
+		stage = storedNext.RotationStage
+	}
+
+	stored, err := s.store.CA.Get().Exec(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to fetch CA: %w", err)
+	}
+	ca, err := StoredToRootCA(stored)
+	if err != nil {
+		return fmt.Errorf("failed to unmarshal stored CA: %w", err)
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.ca = ca
+	s.next = next
+	s.stage = stage
+
+	return nil
+}
+
+func (s *Service) signingCA() *RootCA {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	if s.next != nil && s.stage == RotationStageReissue {
+		return s.next
+	}
+	return s.ca
+}
+
+func (s *Service) trustedCAs() []*RootCA {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	if s.next != nil && !s.next.Cert.Equal(s.ca.Cert) {
+		return []*RootCA{s.ca, s.next}
+	}
+	return []*RootCA{s.ca}
+}
+
+// CACert returns a PEM bundle of every trusted CA. It contains two CAs while a
+// rotation is in progress.
 func (s *Service) CACert() []byte {
-	return pem.EncodeToMemory(&pem.Block{
-		Type:  "CERTIFICATE",
-		Bytes: s.ca.Cert.Raw,
-	})
+	var bundle []byte
+	for _, ca := range s.trustedCAs() {
+		bundle = append(bundle, pem.EncodeToMemory(&pem.Block{
+			Type:  "CERTIFICATE",
+			Bytes: ca.Cert.Raw,
+		})...)
+	}
+	return bundle
+}
+
+// CertificatesOutdated reports whether certificate files need to be rewritten
+// because the CA bundle has changed or a certificate wasn't issued by the
+// signing CA.
+func (s *Service) CertificatesOutdated(caCert []byte, certPEMs ...[]byte) bool {
+	if !bytes.Equal(caCert, s.CACert()) {
+		return true
+	}
+	signing := s.signingCA()
+	for _, certPEM := range certPEMs {
+		cert, err := parseCertPEM(certPEM)
+		if err != nil || cert.CheckSignatureFrom(signing.Cert) != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// BeginRotation creates the next CA, which is trusted alongside the current
+// CA until CompleteRotation. It does nothing if a rotation is in progress.
+func (s *Service) BeginRotation(ctx context.Context) error {
+	_, err := s.store.CA.GetNext().Exec(ctx)
+	if err == nil {
+		return nil
+	} else if !errors.Is(err, storage.ErrNotFound) {
+		return fmt.Errorf("failed to fetch next CA: %w", err)
+	}
+
+	ca, err := CreateRootCA()
+	if err != nil {
+		return fmt.Errorf("failed to create next CA: %w", err)
+	}
+	stored, err := RootCAToStored(ca)
+	if err != nil {
+		return fmt.Errorf("failed to marshal next CA: %w", err)
+	}
+	stored.RotationStage = RotationStageTrust
+
+	err = s.store.CA.CreateNext(stored).Exec(ctx)
+	if err != nil && !errors.Is(err, storage.ErrAlreadyExists) {
+		return fmt.Errorf("failed to store next CA: %w", err)
+	}
+	return nil
+}
+
+// BeginReissue makes the next CA sign new certificates. Every server must
+// trust the next CA before this is called.
+func (s *Service) BeginReissue(ctx context.Context) error {
+	next, err := s.store.CA.GetNext().Exec(ctx)
+	if errors.Is(err, storage.ErrNotFound) {
+		return ErrNoRotationInProgress
+	} else if err != nil {
+		return fmt.Errorf("failed to fetch next CA: %w", err)
+	}
+	if next.RotationStage == RotationStageReissue {
+		return nil
+	}
+
+	next.RotationStage = RotationStageReissue
+	if err := s.store.CA.UpdateNext(next).Exec(ctx); err != nil {
+		return fmt.Errorf("failed to update next CA: %w", err)
+	}
+	return nil
+}
+
+// CompleteRotation replaces the current CA with the next CA, which also
+// replaces the join token. Every certificate must have been reissued by the
+// next CA before this is called. It does nothing if no rotation is in
+// progress.
+func (s *Service) CompleteRotation(ctx context.Context) error {
+	next, err := s.store.CA.GetNext().Exec(ctx)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil
+	} else if err != nil {
+		return fmt.Errorf("failed to fetch next CA: %w", err)
+	}
+	if next.RotationStage != RotationStageReissue {
+		return fmt.Errorf("cannot complete a CA rotation in the %q stage", next.RotationStage)
+	}
+	current, err := s.store.CA.Get().Exec(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to fetch CA: %w", err)
+	}
+
+	current.KeyPEM = next.KeyPEM
+	current.CertPEM = next.CertPEM
+	current.JoinToken = next.JoinToken
+
+	err = s.store.Txn(
+		s.store.CA.Update(current),
+		s.store.CA.DeleteNext(next),
+	).Commit(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to replace CA: %w", err)
+	}
+	return nil
 }
 
 func postgresUserID(instanceID, username string) string {
@@ -170,25 +343,30 @@ func (s *Service) RemoveEtcdServer(ctx context.Context, hostID string) error {
 }
 
 func (s *Service) JoinToken() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
 	return s.ca.JoinToken
 }
 
 func (s *Service) getPrincipal(ctx context.Context, id string, template *x509.CertificateRequest) (*Principal, error) {
+	signing := s.signingCA()
+
 	stored, err := s.store.Principal.GetByKey(id).Exec(ctx)
 	if err == nil {
 		principal, err := StoredToPrincipal(stored)
 		if err != nil {
 			return nil, err
 		}
-		matches, err := certPEMMatchesTemplate(principal.CertPEM, template)
+		cert, err := parseCertPEM(principal.CertPEM)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("failed to parse stored cert: %w", err)
 		}
-		if matches {
+		// Recreate the cert if it no longer matches our template, or if it was
+		// issued by a CA that's being rotated out.
+		if certMatchesTemplate(cert, template) && cert.CheckSignatureFrom(signing.Cert) == nil {
 			return principal, nil
 		}
-		// If the existing principal's cert doesn't match our template, we'll
-		// recreate the cert.
 	} else if !errors.Is(err, storage.ErrNotFound) {
 		return nil, fmt.Errorf("failed to fetch principal: %w", err)
 	}
@@ -205,7 +383,7 @@ func (s *Service) getPrincipal(ctx context.Context, id string, template *x509.Ce
 		Type:  "CERTIFICATE REQUEST",
 		Bytes: csr,
 	})
-	certPEM, err := s.ca.CreateSignedCertFromCSR(csrPEM, certificateDuration)
+	certPEM, err := signing.CreateSignedCertFromCSR(csrPEM, certificateDuration)
 	if err != nil {
 		return nil, fmt.Errorf("failed to sign certificate for new principal: %w", err)
 	}
@@ -235,6 +413,15 @@ func (s *Service) removePrincipal(ctx context.Context, id string) error {
 	return nil
 }
 
+// Verify checks that the certificate was issued by a trusted CA.
 func (s *Service) Verify(certPEM []byte) error {
-	return s.ca.Verify(certPEM)
+	var errs []error
+	for _, ca := range s.trustedCAs() {
+		err := ca.Verify(certPEM)
+		if err == nil {
+			return nil
+		}
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
 }

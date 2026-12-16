@@ -319,3 +319,7 @@ func (r *RemoteEtcd) ChangeMode(ctx context.Context, mode config.EtcdMode) (Etcd
 
 	return embedded, nil
 }
+
+func (r *RemoteEtcd) WriteHostCertificates(ctx context.Context) (bool, error) {
+	return writeHostCertificates(ctx, r.certSvc, r.cfg.Config(), false)
+}

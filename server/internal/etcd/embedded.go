@@ -781,3 +781,7 @@ func clientForEmbedded(cfg config.Config, logger zerolog.Logger, etcd *embed.Etc
 
 	return client, nil
 }
+
+func (e *EmbeddedEtcd) WriteHostCertificates(ctx context.Context) (bool, error) {
+	return writeHostCertificates(ctx, e.certSvc, e.cfg.Config(), true)
+}

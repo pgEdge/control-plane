@@ -161,6 +161,11 @@ var Host = g.Type("Host", func() {
 		g.Example("server")
 		g.Meta("struct:tag:json", "etcd_mode,omitempty")
 	})
+	g.Attribute("control_plane_version", g.String, func() {
+		g.Description("The version of the Control Plane server running on this host. Empty for hosts running versions that didn't report it.")
+		g.Example("v1.2.0")
+		g.Meta("struct:tag:json", "control_plane_version,omitempty")
+	})
 
 	g.Required(
 		"id",

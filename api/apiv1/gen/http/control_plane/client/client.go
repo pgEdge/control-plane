@@ -37,6 +37,10 @@ type Client struct {
 	// endpoint.
 	GetClusterDoer goahttp.Doer
 
+	// RotateCa Doer is the HTTP client used to make requests to the rotate-ca
+	// endpoint.
+	RotateCaDoer goahttp.Doer
+
 	// ListClusterTasks Doer is the HTTP client used to make requests to the
 	// list-cluster-tasks endpoint.
 	ListClusterTasksDoer goahttp.Doer
@@ -175,6 +179,7 @@ func NewClient(
 		GetJoinTokenDoer:           doer,
 		GetJoinOptionsDoer:         doer,
 		GetClusterDoer:             doer,
+		RotateCaDoer:               doer,
 		ListClusterTasksDoer:       doer,
 		GetClusterTaskDoer:         doer,
 		GetClusterTaskLogDoer:      doer,
@@ -316,6 +321,25 @@ func (c *Client) GetCluster() goa.Endpoint {
 		resp, err := c.GetClusterDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("control-plane", "get-cluster", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// RotateCa returns an endpoint that makes HTTP requests to the control-plane
+// service rotate-ca server.
+func (c *Client) RotateCa() goa.Endpoint {
+	var (
+		decodeResponse = DecodeRotateCaResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildRotateCaRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.RotateCaDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("control-plane", "rotate-ca", err)
 		}
 		return decodeResponse(resp)
 	}

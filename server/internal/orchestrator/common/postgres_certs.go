@@ -1,7 +1,9 @@
 package common
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -41,6 +43,11 @@ type PostgresCerts struct {
 	SuperuserKey      []byte   `json:"superuser_key"`
 	ReplicationCert   []byte   `json:"replication_cert"`
 	ReplicationKey    []byte   `json:"replication_key"`
+	// CertificatesOutdated is set by Refresh when the CA bundle has changed
+	// or a certificate wasn't issued by the signing CA, e.g. during a CA
+	// rotation. It's never set in the desired state, so setting it produces a
+	// diff that causes the certificates to be rewritten.
+	CertificatesOutdated bool `json:"certificates_outdated,omitempty"`
 }
 
 func (c *PostgresCerts) ResourceVersion() string {
@@ -126,22 +133,34 @@ func (c *PostgresCerts) Refresh(ctx context.Context, rc *resource.Context) error
 	c.ReplicationCert = replicationCert
 	c.ReplicationKey = replicationKey
 
-	return nil
-}
-
-func (c *PostgresCerts) Create(ctx context.Context, rc *resource.Context) error {
-	fs, err := do.Invoke[afero.Fs](rc.Injector)
-	if err != nil {
-		return err
-	}
 	certService, err := do.Invoke[*certificates.Service](rc.Injector)
 	if err != nil {
 		return err
 	}
+	c.CertificatesOutdated = certService.CertificatesOutdated(caCert, serverCert, superuserCert, replicationCert)
+
+	return nil
+}
+
+func (c *PostgresCerts) Create(ctx context.Context, rc *resource.Context) error {
+	_, err := c.write(ctx, rc)
+	return err
+}
+
+// write writes the certificates and reports whether any file changed.
+func (c *PostgresCerts) write(ctx context.Context, rc *resource.Context) (bool, error) {
+	fs, err := do.Invoke[afero.Fs](rc.Injector)
+	if err != nil {
+		return false, err
+	}
+	certService, err := do.Invoke[*certificates.Service](rc.Injector)
+	if err != nil {
+		return false, err
+	}
 
 	parentFullPath, err := filesystem.DirResourceFullPath(rc, c.ParentID)
 	if err != nil {
-		return fmt.Errorf("failed to get parent full path: %w", err)
+		return false, fmt.Errorf("failed to get parent full path: %w", err)
 	}
 	certsDir := filepath.Join(parentFullPath, "postgres")
 
@@ -154,15 +173,15 @@ func (c *PostgresCerts) Create(ctx context.Context, rc *resource.Context) error 
 		combined.ToSortedSlice(strings.Compare),
 	)
 	if err != nil {
-		return fmt.Errorf("failed to create postgres server principal: %w", err)
+		return false, fmt.Errorf("failed to create postgres server principal: %w", err)
 	}
 	pgSuperuserPrincipal, err := certService.PostgresUser(ctx, c.InstanceID, "pgedge")
 	if err != nil {
-		return fmt.Errorf("failed to create pgedge postgres user principal: %w", err)
+		return false, fmt.Errorf("failed to create pgedge postgres user principal: %w", err)
 	}
 	pgReplicatorPrincipal, err := certService.PostgresUser(ctx, c.InstanceID, "patroni_replicator")
 	if err != nil {
-		return fmt.Errorf("failed to create patroni_replicator postgres user principal: %w", err)
+		return false, fmt.Errorf("failed to create patroni_replicator postgres user principal: %w", err)
 	}
 
 	c.CaCert = certService.CACert()
@@ -174,10 +193,10 @@ func (c *PostgresCerts) Create(ctx context.Context, rc *resource.Context) error 
 	c.ReplicationKey = pgReplicatorPrincipal.KeyPEM
 
 	if err := fs.MkdirAll(certsDir, 0o700); err != nil {
-		return fmt.Errorf("failed to create postgres certificates directory: %w", err)
+		return false, fmt.Errorf("failed to create postgres certificates directory: %w", err)
 	}
 	if err := fs.Chown(certsDir, c.OwnerUID, c.OwnerGID); err != nil {
-		return fmt.Errorf("failed to change ownership for certificates directory: %w", err)
+		return false, fmt.Errorf("failed to change ownership for certificates directory: %w", err)
 	}
 
 	files := map[string][]byte{
@@ -190,22 +209,77 @@ func (c *PostgresCerts) Create(ctx context.Context, rc *resource.Context) error 
 		database.PostgresReplicatorKeyName:  c.ReplicationKey,
 	}
 
+	changed := false
 	for name, content := range files {
 		path := filepath.Join(certsDir, name)
 
+		existing, err := ReadResourceFile(fs, path)
+		if err != nil && !errors.Is(err, resource.ErrNotFound) {
+			return false, fmt.Errorf("failed to read %s: %w", path, err)
+		}
+		if !bytes.Equal(existing, content) {
+			changed = true
+		}
+
 		if err := afero.WriteFile(fs, path, content, 0o600); err != nil {
-			return fmt.Errorf("failed to write %s: %w", path, err)
+			return false, fmt.Errorf("failed to write %s: %w", path, err)
 		}
 		if err := fs.Chown(path, c.OwnerUID, c.OwnerGID); err != nil {
-			return fmt.Errorf("failed to change ownership for %s: %w", path, err)
+			return false, fmt.Errorf("failed to change ownership for %s: %w", path, err)
 		}
 	}
 
-	return nil
+	c.CertificatesOutdated = false
+
+	return changed, nil
 }
 
 func (c *PostgresCerts) Update(ctx context.Context, rc *resource.Context) error {
-	return c.Create(ctx, rc)
+	changed, err := c.write(ctx, rc)
+	if err != nil || !changed {
+		return err
+	}
+	return c.reloadPostgres(ctx, rc)
+}
+
+// reloadPostgres makes a running Postgres load the new certificates. Patroni
+// only reloads Postgres when its own config changes, so it isn't enough to
+// signal Patroni.
+func (c *PostgresCerts) reloadPostgres(ctx context.Context, rc *resource.Context) error {
+	instance, err := resource.FromContext[*database.InstanceResource](rc, database.InstanceResourceIdentifier(c.InstanceID))
+	if errors.Is(err, resource.ErrNotFound) {
+		// The instance hasn't been created yet, so Postgres isn't running.
+		return nil
+	} else if err != nil {
+		return fmt.Errorf("failed to get instance from state: %w", err)
+	}
+	if instance.ConnectionInfo == nil {
+		return nil
+	}
+
+	dbSvc, err := do.Invoke[*database.Service](rc.Injector)
+	if err != nil {
+		return err
+	}
+	state, err := dbSvc.GetStoredInstanceState(ctx, instance.Spec.DatabaseID, c.InstanceID)
+	if err != nil && !errors.Is(err, database.ErrInstanceNotFound) {
+		return fmt.Errorf("failed to get instance state: %w", err)
+	}
+	if state == database.InstanceStateStopped {
+		// Postgres loads the new certificates when it starts.
+		return nil
+	}
+
+	conn, err := instance.Connection(ctx, rc, "postgres")
+	if err != nil {
+		return fmt.Errorf("failed to connect to reload certificates: %w", err)
+	}
+	defer conn.Close(ctx)
+
+	if _, err := conn.Exec(ctx, "SELECT pg_reload_conf()"); err != nil {
+		return fmt.Errorf("failed to reload postgres configuration: %w", err)
+	}
+	return nil
 }
 
 func (c *PostgresCerts) Delete(ctx context.Context, rc *resource.Context) error {

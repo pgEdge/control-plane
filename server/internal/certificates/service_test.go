@@ -15,6 +15,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/pgEdge/control-plane/server/internal/certificates"
+	"github.com/pgEdge/control-plane/server/internal/storage"
 	"github.com/pgEdge/control-plane/server/internal/storage/storagetest"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -218,4 +219,123 @@ func newP256RootCA(t *testing.T) *certificates.RootCA {
 	require.NoError(t, err)
 
 	return &certificates.RootCA{Cert: cert, Key: key, JoinToken: "PGEDGE-test"}
+}
+
+func TestServiceRotation(t *testing.T) {
+	newService := func(t *testing.T) (*certificates.Service, *certificates.Store) {
+		etcd := storagetest.NewEtcdTestServer(t)
+		client := etcd.Client(t)
+		store := certificates.NewStore(client, uuid.NewString())
+		service := certificates.NewService(store)
+		require.NoError(t, service.Start(context.Background()))
+		return service, store
+	}
+
+	t.Run("full rotation", func(t *testing.T) {
+		ctx := context.Background()
+		service, store := newService(t)
+
+		instanceID := uuid.NewString()
+		oldBundle := service.CACert()
+		oldToken := service.JoinToken()
+		oldPrincipal, err := service.PostgresUser(ctx, instanceID, "pgedge")
+		require.NoError(t, err)
+		assert.False(t, service.CertificatesOutdated(oldBundle, oldPrincipal.CertPEM))
+
+		// Trust: both CAs are trusted, and the current CA still signs.
+		require.NoError(t, service.BeginRotation(ctx))
+		require.NoError(t, service.Reload(ctx))
+
+		trustBundle := service.CACert()
+		assert.Len(t, pemBlocks(t, trustBundle), 2)
+		assert.Equal(t, oldToken, service.JoinToken())
+		assert.True(t, service.CertificatesOutdated(oldBundle, oldPrincipal.CertPEM))
+		assert.False(t, service.CertificatesOutdated(trustBundle, oldPrincipal.CertPEM))
+
+		principal, err := service.PostgresUser(ctx, instanceID, "pgedge")
+		require.NoError(t, err)
+		assert.Equal(t, oldPrincipal.CertPEM, principal.CertPEM)
+
+		// Beginning again keeps the existing next CA.
+		require.NoError(t, service.BeginRotation(ctx))
+		require.NoError(t, service.Reload(ctx))
+		assert.Equal(t, trustBundle, service.CACert())
+
+		// Reissue: the next CA signs, and both CAs are still trusted.
+		require.NoError(t, service.BeginReissue(ctx))
+		require.NoError(t, service.Reload(ctx))
+
+		assert.Equal(t, trustBundle, service.CACert())
+		assert.True(t, service.CertificatesOutdated(trustBundle, oldPrincipal.CertPEM))
+
+		newPrincipal, err := service.PostgresUser(ctx, instanceID, "pgedge")
+		require.NoError(t, err)
+		assert.NotEqual(t, oldPrincipal.CertPEM, newPrincipal.CertPEM)
+		assert.False(t, service.CertificatesOutdated(trustBundle, newPrincipal.CertPEM))
+		assert.NoError(t, service.Verify(oldPrincipal.CertPEM))
+		assert.NoError(t, service.Verify(newPrincipal.CertPEM))
+
+		// Complete: only the new CA is trusted.
+		require.NoError(t, service.CompleteRotation(ctx))
+		require.NoError(t, service.Reload(ctx))
+
+		newBundle := service.CACert()
+		require.Len(t, pemBlocks(t, newBundle), 1)
+		assert.Equal(t, pemBlocks(t, trustBundle)[1], pemBlocks(t, newBundle)[0])
+		assert.NotEqual(t, oldToken, service.JoinToken())
+		assert.Error(t, service.Verify(oldPrincipal.CertPEM))
+		assert.NoError(t, service.Verify(newPrincipal.CertPEM))
+		assert.False(t, service.CertificatesOutdated(newBundle, newPrincipal.CertPEM))
+
+		_, err = store.CA.GetNext().Exec(ctx)
+		assert.ErrorIs(t, err, storage.ErrNotFound)
+
+		// Completing again does nothing.
+		require.NoError(t, service.CompleteRotation(ctx))
+
+		// A server that starts after the rotation loads the new CA.
+		restarted := certificates.NewService(store)
+		require.NoError(t, restarted.Start(ctx))
+		assert.Equal(t, newBundle, restarted.CACert())
+		assert.Equal(t, service.JoinToken(), restarted.JoinToken())
+	})
+
+	t.Run("reissue requires a rotation", func(t *testing.T) {
+		service, _ := newService(t)
+
+		err := service.BeginReissue(context.Background())
+		assert.ErrorIs(t, err, certificates.ErrNoRotationInProgress)
+	})
+
+	t.Run("complete requires reissue", func(t *testing.T) {
+		ctx := context.Background()
+		service, _ := newService(t)
+
+		require.NoError(t, service.BeginRotation(ctx))
+		assert.Error(t, service.CompleteRotation(ctx))
+	})
+
+	t.Run("complete without a rotation does nothing", func(t *testing.T) {
+		ctx := context.Background()
+		service, _ := newService(t)
+		bundle := service.CACert()
+
+		require.NoError(t, service.CompleteRotation(ctx))
+		require.NoError(t, service.Reload(ctx))
+		assert.Equal(t, bundle, service.CACert())
+	})
+}
+
+func pemBlocks(t *testing.T, data []byte) [][]byte {
+	t.Helper()
+
+	var blocks [][]byte
+	for {
+		var block *pem.Block
+		block, data = pem.Decode(data)
+		if block == nil {
+			return blocks
+		}
+		blocks = append(blocks, block.Bytes)
+	}
 }

@@ -30,6 +30,7 @@ func (w *Workflows) Register(work *worker.Worker) error {
 		work.RegisterWorkflow(w.RefreshCurrentState),
 		work.RegisterWorkflow(w.RemoveHost),
 		work.RegisterWorkflow(w.RestartInstance),
+		work.RegisterWorkflow(w.RotateCA),
 		work.RegisterWorkflow(w.StartInstance),
 		work.RegisterWorkflow(w.StopInstance),
 		work.RegisterWorkflow(w.Switchover),
