@@ -853,7 +853,7 @@ Use these examples to verify your integration or to hand-test with `curl`.
       {
         "service_id": "mcp-server",
         "service_type": "mcp",
-        "version": "1.1.0",
+        "version": "1.2.0",
         "host_ids": ["host-1"],
         "port": 8080,
         "config": {
@@ -914,7 +914,7 @@ Other common validation errors:
       {
         "service_id": "mcp-server",
         "service_type": "mcp",
-        "version": "1.1.0",
+        "version": "1.2.0",
         "host_ids": ["host-1"],
         "port": 8080,
         "config": {
@@ -982,7 +982,7 @@ accordingly.
       {
         "service_id": "mcp-server",
         "service_type": "mcp",
-        "version": "1.1.0",
+        "version": "1.2.0",
         "host_ids": ["host-1"],
         "config": {
           "llm_provider": "anthropic",
