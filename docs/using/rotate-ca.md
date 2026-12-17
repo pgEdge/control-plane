@@ -27,8 +27,11 @@ time. A server restarts itself in place, without exiting, so it doesn't depend
 on your Docker or systemd restart policy. Databases stay available. Postgres
 reloads its configuration to pick up the new certificates, but isn't restarted.
 
-When the rotation completes, the cluster's join token changes. Get the new
-token from `GET /v1/cluster/join-token` before you add another host.
+You can't add a host while a rotation is in progress. Requests to join the
+cluster fail until a rotation completes, including after a failed rotation
+that hasn't been started again. When the rotation completes, the
+cluster's join token changes. Get the new token from
+`GET /v1/cluster/join-token` before you add another host.
 
 ## Starting a Rotation
 

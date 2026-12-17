@@ -165,7 +165,7 @@ func (r *RemoteEtcd) AddHost(ctx context.Context, opts HostCredentialOptions) (*
 		return nil, err
 	}
 
-	return CreateHostCredentials(ctx, client, r.certSvc, opts)
+	return addHost(ctx, client, r.certSvc, opts)
 }
 
 func (r *RemoteEtcd) RemoveHost(ctx context.Context, hostID string) error {

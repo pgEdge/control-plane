@@ -18,6 +18,26 @@ import (
 	"github.com/pgEdge/control-plane/server/internal/utils"
 )
 
+// addHost creates credentials for a host that is joining the cluster. It
+// refuses during a CA rotation: the joining host would trust both CAs, and a
+// host that joins after the rotation's final round has listed the hosts would
+// keep trusting the old CA once the rotation completes.
+func addHost(
+	ctx context.Context,
+	client *clientv3.Client,
+	certSvc *certificates.Service,
+	opts HostCredentialOptions,
+) (*HostCredentials, error) {
+	inProgress, err := certSvc.RotationInProgress(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if inProgress {
+		return nil, fmt.Errorf("cannot add a host: %w", certificates.ErrRotationInProgress)
+	}
+	return CreateHostCredentials(ctx, client, certSvc, opts)
+}
+
 func CreateHostCredentials(
 	ctx context.Context,
 	client *clientv3.Client,

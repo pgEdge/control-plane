@@ -431,7 +431,7 @@ func (e *EmbeddedEtcd) AddHost(ctx context.Context, opts HostCredentialOptions) 
 		return nil, fmt.Errorf("failed to get etcd client: %w", err)
 	}
 
-	return CreateHostCredentials(ctx, client, e.certSvc, opts)
+	return addHost(ctx, client, e.certSvc, opts)
 }
 
 func (e *EmbeddedEtcd) RemoveHost(ctx context.Context, hostID string) error {

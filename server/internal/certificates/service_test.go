@@ -300,6 +300,26 @@ func TestServiceRotation(t *testing.T) {
 		assert.Equal(t, service.JoinToken(), restarted.JoinToken())
 	})
 
+	t.Run("rotation in progress", func(t *testing.T) {
+		ctx := context.Background()
+		service, _ := newService(t)
+
+		inProgress, err := service.RotationInProgress(ctx)
+		require.NoError(t, err)
+		assert.False(t, inProgress)
+
+		require.NoError(t, service.BeginRotation(ctx))
+		inProgress, err = service.RotationInProgress(ctx)
+		require.NoError(t, err)
+		assert.True(t, inProgress)
+
+		require.NoError(t, service.BeginReissue(ctx))
+		require.NoError(t, service.CompleteRotation(ctx))
+		inProgress, err = service.RotationInProgress(ctx)
+		require.NoError(t, err)
+		assert.False(t, inProgress)
+	})
+
 	t.Run("reissue requires a rotation", func(t *testing.T) {
 		service, _ := newService(t)
 

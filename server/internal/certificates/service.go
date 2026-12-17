@@ -25,6 +25,10 @@ var (
 // rotation has begun.
 var ErrNoRotationInProgress = errors.New("no CA rotation is in progress")
 
+// ErrRotationInProgress is returned by operations that can't run during a CA
+// rotation.
+var ErrRotationInProgress = errors.New("a CA rotation is in progress")
+
 type Service struct {
 	store *Store
 
@@ -183,6 +187,18 @@ func (s *Service) BeginRotation(ctx context.Context) error {
 		return fmt.Errorf("failed to store next CA: %w", err)
 	}
 	return nil
+}
+
+// RotationInProgress reports whether a CA rotation has begun and not yet
+// completed. It reads from storage, so it doesn't depend on Reload.
+func (s *Service) RotationInProgress(ctx context.Context) (bool, error) {
+	_, err := s.store.CA.GetNext().Exec(ctx)
+	if errors.Is(err, storage.ErrNotFound) {
+		return false, nil
+	} else if err != nil {
+		return false, fmt.Errorf("failed to fetch next CA: %w", err)
+	}
+	return true, nil
 }
 
 // BeginReissue makes the next CA sign new certificates. Every server must

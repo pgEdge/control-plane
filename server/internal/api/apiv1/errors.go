@@ -7,6 +7,7 @@ import (
 	goa "goa.design/goa/v3/pkg"
 
 	api "github.com/pgEdge/control-plane/api/apiv1/gen/control_plane"
+	"github.com/pgEdge/control-plane/server/internal/certificates"
 	"github.com/pgEdge/control-plane/server/internal/database"
 	"github.com/pgEdge/control-plane/server/internal/etcd"
 	"github.com/pgEdge/control-plane/server/internal/host"
@@ -83,6 +84,8 @@ func apiErr(err error) error {
 		return ErrInvalidJoinToken
 	case errors.Is(err, workflows.ErrDuplicateWorkflow):
 		return ErrOperationAlreadyInProgress
+	case errors.Is(err, certificates.ErrRotationInProgress):
+		return newAPIError(errOperationAlreadyInProgress, err.Error())
 	case errors.Is(err, database.ErrDatabaseAlreadyExists):
 		return ErrDatabaseAlreadyExists
 	case errors.Is(err, database.ErrInvalidDatabaseUpdate):
