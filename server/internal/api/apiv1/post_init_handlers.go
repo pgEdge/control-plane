@@ -65,7 +65,7 @@ func NewPostInitHandlers(
 }
 
 func (s *PostInitHandlers) GetJoinToken(ctx context.Context) (*api.ClusterJoinToken, error) {
-	token, err := s.etcd.JoinToken()
+	token, err := s.etcd.JoinToken(ctx)
 	if err != nil {
 		return nil, apiErr(err)
 	}
@@ -93,7 +93,7 @@ func GetServerURLs(cfg config.Config) []string {
 }
 
 func (s *PostInitHandlers) GetJoinOptions(ctx context.Context, req *api.ClusterJoinRequest) (*api.ClusterJoinOptions, error) {
-	if err := s.etcd.VerifyJoinToken(req.Token); err != nil {
+	if err := s.etcd.VerifyJoinToken(ctx, req.Token); err != nil {
 		return nil, apiErr(err)
 	}
 

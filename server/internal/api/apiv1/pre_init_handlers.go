@@ -76,7 +76,7 @@ func (s *PreInitHandlers) InitCluster(ctx context.Context, req *api.InitClusterR
 		return nil, apiErr(err)
 	}
 
-	token, err := s.etcd.JoinToken()
+	token, err := s.etcd.JoinToken(ctx)
 	if err != nil {
 		return nil, apiErr(err)
 	}

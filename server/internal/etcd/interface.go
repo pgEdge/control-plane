@@ -48,8 +48,11 @@ type Etcd interface {
 	Leader(ctx context.Context) (*ClusterMember, error)
 	AddHost(ctx context.Context, opts HostCredentialOptions) (*HostCredentials, error)
 	RemoveHost(ctx context.Context, hostID string) error
-	JoinToken() (string, error)
-	VerifyJoinToken(in string) error
+	// JoinToken reloads the CAs and returns the current join token.
+	JoinToken(ctx context.Context) (string, error)
+	// VerifyJoinToken reloads the CAs and checks the given token against the
+	// current join token.
+	VerifyJoinToken(ctx context.Context, in string) error
 	ChangeMode(ctx context.Context, mode config.EtcdMode) (Etcd, error)
 	// WriteHostCertificates reloads the CAs, rewrites this host's etcd
 	// certificates, and reports whether the server must restart to load the

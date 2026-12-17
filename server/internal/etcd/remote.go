@@ -184,20 +184,20 @@ func (r *RemoteEtcd) RemoveHost(ctx context.Context, hostID string) error {
 	return nil
 }
 
-func (r *RemoteEtcd) JoinToken() (string, error) {
+func (r *RemoteEtcd) JoinToken(ctx context.Context) (string, error) {
 	if r.certSvc == nil {
 		return "", errors.New("etcd not initialized")
 	}
 
-	return r.certSvc.JoinToken(), nil
+	return JoinToken(ctx, r.certSvc)
 }
 
-func (r *RemoteEtcd) VerifyJoinToken(in string) error {
+func (r *RemoteEtcd) VerifyJoinToken(ctx context.Context, in string) error {
 	if r.certSvc == nil {
 		return errors.New("etcd not initialized")
 	}
 
-	return VerifyJoinToken(r.certSvc, in)
+	return VerifyJoinToken(ctx, r.certSvc, in)
 }
 
 func (r *RemoteEtcd) Shutdown() error {

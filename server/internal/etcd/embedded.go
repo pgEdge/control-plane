@@ -387,20 +387,20 @@ func (e *EmbeddedEtcd) IsInitialized() (bool, error) {
 	return true, nil
 }
 
-func (e *EmbeddedEtcd) JoinToken() (string, error) {
+func (e *EmbeddedEtcd) JoinToken(ctx context.Context) (string, error) {
 	if e.certSvc == nil {
 		return "", errors.New("etcd not initialized")
 	}
 
-	return e.certSvc.JoinToken(), nil
+	return JoinToken(ctx, e.certSvc)
 }
 
-func (e *EmbeddedEtcd) VerifyJoinToken(in string) error {
+func (e *EmbeddedEtcd) VerifyJoinToken(ctx context.Context, in string) error {
 	if e.certSvc == nil {
 		return errors.New("etcd not initialized")
 	}
 
-	return VerifyJoinToken(e.certSvc, in)
+	return VerifyJoinToken(ctx, e.certSvc, in)
 }
 
 func (e *EmbeddedEtcd) GetClient() (*clientv3.Client, error) {
