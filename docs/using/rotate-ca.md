@@ -63,8 +63,17 @@ server.
 
 ## If a Rotation Fails
 
-Fix the cause of the failure, then start the rotation again. A new rotation
-picks up where the failed one stopped.
+Fix the cause of the failure, then start the rotation again. If the rotation
+failed before it removed the old CA, the new rotation picks up where the failed
+one stopped.
+
+If it failed after it removed the old CA, while updating the hosts and
+databases in the last round, starting again runs a full new rotation with a
+new CA. Every server restarts again, and the join token changes again.
+
+A rotation fails if a host doesn't respond within a few minutes, for example
+because it didn't come back after restarting. Bring the host back, or remove
+it, before you start the rotation again.
 
 If a host was unreachable when the rotation completed, it can no longer connect
 to the rest of the cluster. Remove it and add it again, as described in
