@@ -189,16 +189,19 @@ func (s *Service) BeginRotation(ctx context.Context) error {
 	return nil
 }
 
-// RotationInProgress reports whether a CA rotation has begun and not yet
-// completed. It reads from storage, so it doesn't depend on Reload.
+// RotationInProgress reloads the CAs from storage and reports whether a CA
+// rotation has begun and not yet completed. Because it reloads, credentials
+// issued after it reports false trust only the current CA, even if this server
+// hasn't yet refreshed its certificates after the rotation completed.
 func (s *Service) RotationInProgress(ctx context.Context) (bool, error) {
-	_, err := s.store.CA.GetNext().Exec(ctx)
-	if errors.Is(err, storage.ErrNotFound) {
-		return false, nil
-	} else if err != nil {
-		return false, fmt.Errorf("failed to fetch next CA: %w", err)
+	if err := s.Reload(ctx); err != nil {
+		return false, err
 	}
-	return true, nil
+
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return s.next != nil, nil
 }
 
 // BeginReissue makes the next CA sign new certificates. Every server must

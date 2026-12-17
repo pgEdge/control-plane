@@ -320,6 +320,29 @@ func TestServiceRotation(t *testing.T) {
 		assert.False(t, inProgress)
 	})
 
+	t.Run("rotation in progress reloads a stale cache", func(t *testing.T) {
+		ctx := context.Background()
+		service, store := newService(t)
+
+		// Another server that trusts both CAs and hasn't refreshed since.
+		other := certificates.NewService(store)
+		require.NoError(t, other.Start(ctx))
+		require.NoError(t, service.BeginRotation(ctx))
+		require.NoError(t, other.Reload(ctx))
+		bothCAs := other.CACert()
+
+		require.NoError(t, service.BeginReissue(ctx))
+		require.NoError(t, service.CompleteRotation(ctx))
+		require.NoError(t, service.Reload(ctx))
+		assert.Equal(t, bothCAs, other.CACert(), "the cache should be stale before the check")
+
+		inProgress, err := other.RotationInProgress(ctx)
+		require.NoError(t, err)
+		assert.False(t, inProgress)
+		assert.Equal(t, service.CACert(), other.CACert())
+		assert.NotEqual(t, bothCAs, other.CACert())
+	})
+
 	t.Run("reissue requires a rotation", func(t *testing.T) {
 		service, _ := newService(t)
 

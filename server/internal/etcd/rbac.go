@@ -21,7 +21,9 @@ import (
 // addHost creates credentials for a host that is joining the cluster. It
 // refuses during a CA rotation: the joining host would trust both CAs, and a
 // host that joins after the rotation's final round has listed the hosts would
-// keep trusting the old CA once the rotation completes.
+// keep trusting the old CA once the rotation completes. The check reloads the
+// certificate service, so the credentials never include the old CA from a
+// cache that predates the rotation's completion.
 func addHost(
 	ctx context.Context,
 	client *clientv3.Client,
