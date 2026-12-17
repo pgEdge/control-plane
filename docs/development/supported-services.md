@@ -365,8 +365,9 @@ The generated spec configures:
 - **Port publication**: `buildServicePortConfig()` publishes port 8080 in host
   mode. If the `port` field in the spec is nil, no port is published. If it's
   0, Docker assigns a random port. If it's a specific value, that port is used.
-- **Health check**: currently configured to `curl -f http://localhost:8080/health`
-  with a 30s start period, 10s interval, 5s timeout, and 3 retries
+- **Health check**: requests `http://127.0.0.1:8080/health` with `wget`, falling
+  back to `curl`, since MCP images up to 1.1.0 (UBI) ship only `curl` and
+  images from 1.2.0 (Alpine) ship only `wget`. It uses a 30s start period, 10s interval, 5s timeout, and 3 retries
 - **Resource limits**: CPU and memory limits from the spec, if provided
 
 ### Configuration delivery
@@ -852,7 +853,7 @@ Use these examples to verify your integration or to hand-test with `curl`.
       {
         "service_id": "mcp-server",
         "service_type": "mcp",
-        "version": "1.1.0",
+        "version": "1.2.0",
         "host_ids": ["host-1"],
         "port": 8080,
         "config": {
@@ -913,7 +914,7 @@ Other common validation errors:
       {
         "service_id": "mcp-server",
         "service_type": "mcp",
-        "version": "1.1.0",
+        "version": "1.2.0",
         "host_ids": ["host-1"],
         "port": 8080,
         "config": {
@@ -932,7 +933,7 @@ Other common validation errors:
       "state": "running",
       "status": {
         "container_id": "a1b2c3d4e5f6",
-        "image_version": "postgres-mcp:1.1.0",
+        "image_version": "postgres-mcp:1.2.0",
         "addresses": [
             "10.0.1.5",
             "mcp-server-host-1.internal"
@@ -981,7 +982,7 @@ accordingly.
       {
         "service_id": "mcp-server",
         "service_type": "mcp",
-        "version": "1.1.0",
+        "version": "1.2.0",
         "host_ids": ["host-1"],
         "config": {
           "llm_provider": "anthropic",
@@ -1428,7 +1429,7 @@ func ServiceContainerSpec(opts *ServiceContainerSpecOptions) (swarm.ServiceSpec,
                 Command:  []string{"/app/pgedge-postgres-mcp"},
                 Args:     []string{"-config", "/app/data/config.yaml"},
                 Healthcheck: &container.HealthConfig{
-                    Test:        []string{"CMD-SHELL", "curl -f http://localhost:8080/health || exit 1"},
+                    Test:        []string{"CMD-SHELL", mcpHealthCheckCommand},
                     StartPeriod: time.Second * 30,
                     Interval:    time.Second * 10,
                     Timeout:     time.Second * 5,

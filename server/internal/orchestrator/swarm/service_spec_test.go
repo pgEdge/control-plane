@@ -112,9 +112,19 @@ func TestServiceContainerSpec(t *testing.T) {
 				if len(spec.Env) != 1 || !strings.HasPrefix(spec.Env[0], "PGEDGE_CONFIG_VERSION=") {
 					t.Errorf("expected only PGEDGE_CONFIG_VERSION env, got %d: %v", len(spec.Env), spec.Env)
 				}
-				// Healthcheck should be set
+				// Healthcheck should be set, and must work on both the UBI-based
+				// images (<= 1.1.0, curl only) and the Alpine-based ones
+				// (>= 1.2.0, wget only).
 				if spec.Healthcheck == nil {
-					t.Error("healthcheck is nil")
+					t.Fatal("healthcheck is nil")
+				}
+				if len(spec.Healthcheck.Test) != 2 || spec.Healthcheck.Test[0] != "CMD-SHELL" {
+					t.Fatalf("healthcheck test = %v, want a CMD-SHELL command", spec.Healthcheck.Test)
+				}
+				for _, tool := range []string{"wget ", "curl "} {
+					if !strings.Contains(spec.Healthcheck.Test[1], tool) {
+						t.Errorf("healthcheck command %q does not try %q", spec.Healthcheck.Test[1], strings.TrimSpace(tool))
+					}
 				}
 			},
 			checkPlacement: func(t *testing.T, placement *swarm.Placement) {

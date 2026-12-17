@@ -12,9 +12,9 @@ project.
 
 !!! note
 
-    MCP version `1.1.0` is now the default: a service spec that omits
-    `version`, or sets it to `"latest"`, resolves to `1.1.0`. The
-    examples on this page pin `"version": "1.1.0"` explicitly so they
+    MCP version `1.2.0` is now the default: a service spec that omits
+    `version`, or sets it to `"latest"`, resolves to `1.2.0`. The
+    examples on this page pin `"version": "1.2.0"` explicitly so they
     do not silently pick up a future default version.
 
 See [Managing Services](managing.md) for instructions on adding,
@@ -224,7 +224,7 @@ you connect via an MCP client that supplies its own LLM:
                     {
                         "service_id": "mcp-server",
                         "service_type": "mcp",
-                        "version": "1.1.0",
+                        "version": "1.2.0",
                         "host_ids": ["host-1"],
                         "port": 8080,
                         "connect_as": "mcp_user",
@@ -269,7 +269,7 @@ Anthropic as the provider:
                     {
                         "service_id": "mcp-server",
                         "service_type": "mcp",
-                        "version": "1.1.0",
+                        "version": "1.2.0",
                         "host_ids": ["host-1"],
                         "port": 8080,
                         "connect_as": "mcp_user",
@@ -318,7 +318,7 @@ OpenAI and configures embedding support:
                     {
                         "service_id": "mcp-server",
                         "service_type": "mcp",
-                        "version": "1.1.0",
+                        "version": "1.2.0",
                         "host_ids": ["host-1"],
                         "port": 8080,
                         "connect_as": "mcp_user",
@@ -370,7 +370,7 @@ to use a self-hosted Ollama server for both the LLM and embeddings:
                     {
                         "service_id": "mcp-server",
                         "service_type": "mcp",
-                        "version": "1.1.0",
+                        "version": "1.2.0",
                         "host_ids": ["host-1"],
                         "port": 8080,
                         "connect_as": "mcp_user",
@@ -424,7 +424,7 @@ sudo cp /path/to/your/nla-kb.db /var/lib/pgedge-control-plane/kb/nla-kb.db
                     {
                         "service_id": "mcp-server",
                         "service_type": "mcp",
-                        "version": "1.1.0",
+                        "version": "1.2.0",
                         "host_ids": ["host-1"],
                         "port": 8080,
                         "connect_as": "mcp_user",

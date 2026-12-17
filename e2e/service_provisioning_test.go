@@ -988,16 +988,16 @@ func TestUpdateMCPServiceConfig(t *testing.T) {
 	t.Log("MCP service config update test completed successfully")
 }
 
-// TestProvisionMCPServicePinnedVersion110 provisions an MCP service pinned
-// explicitly to "1.1.0" (rather than "latest") and verifies it reaches running
+// TestProvisionMCPServicePinnedVersion120 provisions an MCP service pinned
+// explicitly to "1.2.0" (rather than "latest") and verifies it reaches running
 // state, confirming the version resolves through GetServiceImage end to end.
-func TestProvisionMCPServicePinnedVersion110(t *testing.T) {
+func TestProvisionMCPServicePinnedVersion120(t *testing.T) {
 	t.Parallel()
 
 	fixture.SkipIfServicePackagesNotInstalled(t)
 
 	// A systemd host only accepts the version that's installed on it, which
-	// isn't necessarily 1.1.0.
+	// isn't necessarily 1.2.0.
 	fixture.SkipIfServiceVersionChangesUnsupported(t)
 
 	host1 := fixture.HostIDs()[0]
@@ -1005,11 +1005,11 @@ func TestProvisionMCPServicePinnedVersion110(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 
-	t.Log("Creating database with MCP service pinned to 1.1.0")
+	t.Log("Creating database with MCP service pinned to 1.2.0")
 
 	db := fixture.NewDatabaseFixture(ctx, t, &controlplane.CreateDatabaseRequest{
 		Spec: &controlplane.DatabaseSpec{
-			DatabaseName: "test_mcp_pinned_1_1_0",
+			DatabaseName: "test_mcp_pinned_1_2_0",
 			DatabaseUsers: []*controlplane.DatabaseUserSpec{
 				{
 					Username:   "admin",
@@ -1031,14 +1031,14 @@ func TestProvisionMCPServicePinnedVersion110(t *testing.T) {
 					ServiceID:   "mcp-server",
 					ServiceType: "mcp",
 					ConnectAs:   "admin",
-					Version:     "1.1.0",
+					Version:     "1.2.0",
 					HostIds:     []controlplane.Identifier{controlplane.Identifier(host1)},
 					Port:        pointerTo(0),
 					Config: map[string]any{
 						"llm_enabled":       true,
 						"llm_provider":      "anthropic",
 						"llm_model":         "claude-sonnet-5-5",
-						"anthropic_api_key": "sk-ant-test-key-pinned-110",
+						"anthropic_api_key": "sk-ant-test-key-pinned-120",
 					},
 				},
 			},
@@ -1050,7 +1050,7 @@ func TestProvisionMCPServicePinnedVersion110(t *testing.T) {
 	si := waitForServiceRunning(ctx, t, db, db.ServiceInstances[0].ServiceInstanceID, 5*time.Minute)
 	require.NotNil(t, si.Status, "service instance status should be populated once running")
 	require.NotNil(t, si.Status.ImageVersion, "service instance image version should be populated once running")
-	assert.Contains(t, *si.Status.ImageVersion, "1.1.0", "running container should use the pinned 1.1.0 image")
+	assert.Contains(t, *si.Status.ImageVersion, "1.2.0", "running container should use the pinned 1.2.0 image")
 }
 
 // TestUpdateMCPServiceVersion is the PLAT-715 regression test: it fetches a
@@ -1059,7 +1059,10 @@ func TestProvisionMCPServicePinnedVersion110(t *testing.T) {
 // and feeds it straight back into UpdateDatabase without resupplying the
 // stripped secret. Before the PLAT-715 fix this always 400s, because config
 // validation unconditionally required the secret back. It also verifies the
-// service actually moves to the new pinned version.
+// service actually moves to the new pinned version. Upgrading from 1.1.0 to
+// 1.2.0 additionally covers the image's switch from a UBI to an Alpine base:
+// the new container must start on the data directory the old one populated
+// and pass the health check, which can no longer rely on curl.
 func TestUpdateMCPServiceVersion(t *testing.T) {
 	t.Parallel()
 
@@ -1071,7 +1074,7 @@ func TestUpdateMCPServiceVersion(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 
-	t.Log("Creating database with MCP service pinned to 1.0.0")
+	t.Log("Creating database with MCP service pinned to 1.1.0")
 
 	db := fixture.NewDatabaseFixture(ctx, t, &controlplane.CreateDatabaseRequest{
 		Spec: &controlplane.DatabaseSpec{
@@ -1097,7 +1100,7 @@ func TestUpdateMCPServiceVersion(t *testing.T) {
 					ServiceID:   "mcp-server",
 					ServiceType: "mcp",
 					ConnectAs:   "admin",
-					Version:     "1.0.0",
+					Version:     "1.1.0",
 					HostIds:     []controlplane.Identifier{controlplane.Identifier(host1)},
 					Port:        pointerTo(0),
 					Config: map[string]any{
@@ -1128,7 +1131,7 @@ func TestUpdateMCPServiceVersion(t *testing.T) {
 	require.False(t, hasKey, "anthropic_api_key should have been stripped from the GET response")
 
 	t.Log("Bumping only the service version in the fetched spec, then feeding it back into UpdateDatabase")
-	mcpSvc.Version = "1.1.0"
+	mcpSvc.Version = "1.2.0"
 
 	err := db.Update(ctx, UpdateOptions{Spec: db.Spec})
 	require.NoError(t, err, "UpdateDatabase should succeed even though the fetched spec never had anthropic_api_key to resupply")
@@ -1137,5 +1140,5 @@ func TestUpdateMCPServiceVersion(t *testing.T) {
 	si := waitForServiceRunning(ctx, t, db, db.ServiceInstances[0].ServiceInstanceID, 5*time.Minute)
 	require.NotNil(t, si.Status, "service instance status should be populated once running")
 	require.NotNil(t, si.Status.ImageVersion, "service instance image version should be populated once running")
-	assert.Contains(t, *si.Status.ImageVersion, "1.1.0", "service should be running the new pinned version after update")
+	assert.Contains(t, *si.Status.ImageVersion, "1.2.0", "service should be running the new pinned version after update")
 }
