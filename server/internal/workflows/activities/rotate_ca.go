@@ -300,7 +300,9 @@ func (a *Activities) PrepareDatabaseUpdates(ctx context.Context, input *PrepareD
 }
 
 func (a *Activities) prepareDatabaseUpdate(ctx context.Context, db *database.Database, parentTaskID uuid.UUID) (*DatabaseUpdate, error) {
-	updated, err := a.DatabaseService.UpdateDatabase(ctx, database.DatabaseStateModifying, db.Spec)
+	// The current spec is used, rather than db.Spec, so that an update that
+	// completed after the databases were listed isn't undone.
+	updated, err := a.DatabaseService.MarkDatabaseModifying(ctx, db.DatabaseID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to mark database '%s' as modifying: %w", db.DatabaseID, err)
 	}
