@@ -234,9 +234,10 @@ func (c *PostgresCerts) write(ctx context.Context, rc *resource.Context) (bool, 
 	return changed, nil
 }
 
+// Update always reloads Postgres, even when the files are unchanged, because an
+// earlier Update may have written the files and then failed to reload.
 func (c *PostgresCerts) Update(ctx context.Context, rc *resource.Context) error {
-	changed, err := c.write(ctx, rc)
-	if err != nil || !changed {
+	if _, err := c.write(ctx, rc); err != nil {
 		return err
 	}
 	return c.reloadPostgres(ctx, rc)
