@@ -20,6 +20,9 @@ type Endpoints struct {
 	GetJoinToken           goa.Endpoint
 	GetJoinOptions         goa.Endpoint
 	GetCluster             goa.Endpoint
+	ListClusterTasks       goa.Endpoint
+	GetClusterTask         goa.Endpoint
+	GetClusterTaskLog      goa.Endpoint
 	ListHosts              goa.Endpoint
 	GetHost                goa.Endpoint
 	RemoveHost             goa.Endpoint
@@ -55,6 +58,9 @@ func NewEndpoints(s Service) *Endpoints {
 		GetJoinToken:           NewGetJoinTokenEndpoint(s),
 		GetJoinOptions:         NewGetJoinOptionsEndpoint(s),
 		GetCluster:             NewGetClusterEndpoint(s),
+		ListClusterTasks:       NewListClusterTasksEndpoint(s),
+		GetClusterTask:         NewGetClusterTaskEndpoint(s),
+		GetClusterTaskLog:      NewGetClusterTaskLogEndpoint(s),
 		ListHosts:              NewListHostsEndpoint(s),
 		GetHost:                NewGetHostEndpoint(s),
 		RemoveHost:             NewRemoveHostEndpoint(s),
@@ -91,6 +97,9 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetJoinToken = m(e.GetJoinToken)
 	e.GetJoinOptions = m(e.GetJoinOptions)
 	e.GetCluster = m(e.GetCluster)
+	e.ListClusterTasks = m(e.ListClusterTasks)
+	e.GetClusterTask = m(e.GetClusterTask)
+	e.GetClusterTaskLog = m(e.GetClusterTaskLog)
 	e.ListHosts = m(e.ListHosts)
 	e.GetHost = m(e.GetHost)
 	e.RemoveHost = m(e.RemoveHost)
@@ -158,6 +167,33 @@ func NewGetJoinOptionsEndpoint(s Service) goa.Endpoint {
 func NewGetClusterEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		return s.GetCluster(ctx)
+	}
+}
+
+// NewListClusterTasksEndpoint returns an endpoint function that calls the
+// method "list-cluster-tasks" of service "control-plane".
+func NewListClusterTasksEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListClusterTasksPayload)
+		return s.ListClusterTasks(ctx, p)
+	}
+}
+
+// NewGetClusterTaskEndpoint returns an endpoint function that calls the method
+// "get-cluster-task" of service "control-plane".
+func NewGetClusterTaskEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetClusterTaskPayload)
+		return s.GetClusterTask(ctx, p)
+	}
+}
+
+// NewGetClusterTaskLogEndpoint returns an endpoint function that calls the
+// method "get-cluster-task-log" of service "control-plane".
+func NewGetClusterTaskLogEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetClusterTaskLogPayload)
+		return s.GetClusterTaskLog(ctx, p)
 	}
 }
 

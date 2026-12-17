@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	goahttp "goa.design/goa/v3/http"
 	goa "goa.design/goa/v3/pkg"
 
 	api "github.com/pgEdge/control-plane/api/apiv1/gen/control_plane"
@@ -89,4 +90,12 @@ func translateErr(err error) error {
 	default:
 		return err
 	}
+}
+
+// isConnectionErr reports whether err means that a request couldn't be sent to
+// the server or got no response, as opposed to an error from the API. The
+// HTTP and MQTT transports both report these as Goa request errors.
+func isConnectionErr(err error) bool {
+	var clientErr *goahttp.ClientError
+	return errors.As(err, &clientErr) && clientErr.Name == "request_error"
 }

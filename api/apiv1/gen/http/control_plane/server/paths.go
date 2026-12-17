@@ -36,6 +36,21 @@ func GetClusterControlPlanePath() string {
 	return "/v1/cluster"
 }
 
+// ListClusterTasksControlPlanePath returns the URL path to the control-plane service list-cluster-tasks HTTP endpoint.
+func ListClusterTasksControlPlanePath() string {
+	return "/v1/cluster/tasks"
+}
+
+// GetClusterTaskControlPlanePath returns the URL path to the control-plane service get-cluster-task HTTP endpoint.
+func GetClusterTaskControlPlanePath(taskID string) string {
+	return fmt.Sprintf("/v1/cluster/tasks/%v", taskID)
+}
+
+// GetClusterTaskLogControlPlanePath returns the URL path to the control-plane service get-cluster-task-log HTTP endpoint.
+func GetClusterTaskLogControlPlanePath(taskID string) string {
+	return fmt.Sprintf("/v1/cluster/tasks/%v/logs", taskID)
+}
+
 // ListHostsControlPlanePath returns the URL path to the control-plane service list-hosts HTTP endpoint.
 func ListHostsControlPlanePath() string {
 	return "/v1/hosts"

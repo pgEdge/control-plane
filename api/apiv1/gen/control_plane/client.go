@@ -20,6 +20,9 @@ type Client struct {
 	GetJoinTokenEndpoint           goa.Endpoint
 	GetJoinOptionsEndpoint         goa.Endpoint
 	GetClusterEndpoint             goa.Endpoint
+	ListClusterTasksEndpoint       goa.Endpoint
+	GetClusterTaskEndpoint         goa.Endpoint
+	GetClusterTaskLogEndpoint      goa.Endpoint
 	ListHostsEndpoint              goa.Endpoint
 	GetHostEndpoint                goa.Endpoint
 	RemoveHostEndpoint             goa.Endpoint
@@ -48,13 +51,16 @@ type Client struct {
 }
 
 // NewClient initializes a "control-plane" service client given the endpoints.
-func NewClient(initCluster, joinCluster, getJoinToken, getJoinOptions, getCluster, listHosts, getHost, removeHost, listDatabases, createDatabase, getDatabase, updateDatabase, applyUpgrade, deleteDatabase, backupDatabaseNode, switchoverDatabaseNode, failoverDatabaseNode, listDatabaseTasks, getDatabaseTask, getDatabaseTaskLog, listHostTasks, getHostTask, getHostTaskLog, listTasks, restoreDatabase, getVersion, restartInstance, stopInstance, startInstance, cancelDatabaseTask goa.Endpoint) *Client {
+func NewClient(initCluster, joinCluster, getJoinToken, getJoinOptions, getCluster, listClusterTasks, getClusterTask, getClusterTaskLog, listHosts, getHost, removeHost, listDatabases, createDatabase, getDatabase, updateDatabase, applyUpgrade, deleteDatabase, backupDatabaseNode, switchoverDatabaseNode, failoverDatabaseNode, listDatabaseTasks, getDatabaseTask, getDatabaseTaskLog, listHostTasks, getHostTask, getHostTaskLog, listTasks, restoreDatabase, getVersion, restartInstance, stopInstance, startInstance, cancelDatabaseTask goa.Endpoint) *Client {
 	return &Client{
 		InitClusterEndpoint:            initCluster,
 		JoinClusterEndpoint:            joinCluster,
 		GetJoinTokenEndpoint:           getJoinToken,
 		GetJoinOptionsEndpoint:         getJoinOptions,
 		GetClusterEndpoint:             getCluster,
+		ListClusterTasksEndpoint:       listClusterTasks,
+		GetClusterTaskEndpoint:         getClusterTask,
+		GetClusterTaskLogEndpoint:      getClusterTaskLog,
 		ListHostsEndpoint:              listHosts,
 		GetHostEndpoint:                getHost,
 		RemoveHostEndpoint:             removeHost,
@@ -154,6 +160,56 @@ func (c *Client) GetCluster(ctx context.Context) (res *Cluster, err error) {
 		return
 	}
 	return ires.(*Cluster), nil
+}
+
+// ListClusterTasks calls the "list-cluster-tasks" endpoint of the
+// "control-plane" service.
+// ListClusterTasks may return the following errors:
+//   - "cluster_not_initialized" (type *goa.ServiceError)
+//   - "invalid_input" (type *goa.ServiceError)
+//   - "server_error" (type *goa.ServiceError)
+//   - error: internal error
+func (c *Client) ListClusterTasks(ctx context.Context, p *ListClusterTasksPayload) (res *ListClusterTasksResponse, err error) {
+	var ires any
+	ires, err = c.ListClusterTasksEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*ListClusterTasksResponse), nil
+}
+
+// GetClusterTask calls the "get-cluster-task" endpoint of the "control-plane"
+// service.
+// GetClusterTask may return the following errors:
+//   - "cluster_not_initialized" (type *goa.ServiceError)
+//   - "invalid_input" (type *goa.ServiceError)
+//   - "not_found" (type *goa.ServiceError)
+//   - "server_error" (type *goa.ServiceError)
+//   - error: internal error
+func (c *Client) GetClusterTask(ctx context.Context, p *GetClusterTaskPayload) (res *Task, err error) {
+	var ires any
+	ires, err = c.GetClusterTaskEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*Task), nil
+}
+
+// GetClusterTaskLog calls the "get-cluster-task-log" endpoint of the
+// "control-plane" service.
+// GetClusterTaskLog may return the following errors:
+//   - "cluster_not_initialized" (type *goa.ServiceError)
+//   - "invalid_input" (type *goa.ServiceError)
+//   - "not_found" (type *goa.ServiceError)
+//   - "server_error" (type *goa.ServiceError)
+//   - error: internal error
+func (c *Client) GetClusterTaskLog(ctx context.Context, p *GetClusterTaskLogPayload) (res *TaskLog, err error) {
+	var ires any
+	ires, err = c.GetClusterTaskLogEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*TaskLog), nil
 }
 
 // ListHosts calls the "list-hosts" endpoint of the "control-plane" service.

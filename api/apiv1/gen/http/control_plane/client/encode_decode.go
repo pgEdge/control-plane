@@ -565,6 +565,407 @@ func DecodeGetClusterResponse(decoder func(*http.Response) goahttp.Decoder, rest
 	}
 }
 
+// BuildListClusterTasksRequest instantiates a HTTP request object with method
+// and path set to call the "control-plane" service "list-cluster-tasks"
+// endpoint
+func (c *Client) BuildListClusterTasksRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListClusterTasksControlPlanePath()}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("control-plane", "list-cluster-tasks", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeListClusterTasksRequest returns an encoder for requests sent to the
+// control-plane list-cluster-tasks server.
+func EncodeListClusterTasksRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*controlplane.ListClusterTasksPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("control-plane", "list-cluster-tasks", "*controlplane.ListClusterTasksPayload", v)
+		}
+		values := req.URL.Query()
+		if p.AfterTaskID != nil {
+			values.Add("after_task_id", *p.AfterTaskID)
+		}
+		if p.Limit != nil {
+			values.Add("limit", fmt.Sprintf("%v", *p.Limit))
+		}
+		if p.SortOrder != nil {
+			values.Add("sort_order", *p.SortOrder)
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeListClusterTasksResponse returns a decoder for responses returned by
+// the control-plane list-cluster-tasks endpoint. restoreBody controls whether
+// the response body should be restored after having been read.
+// DecodeListClusterTasksResponse may return the following errors:
+//   - "cluster_not_initialized" (type *controlplane.APIError): http.StatusConflict
+//   - "invalid_input" (type *controlplane.APIError): http.StatusBadRequest
+//   - "server_error" (type *controlplane.APIError): http.StatusInternalServerError
+//   - error: internal error
+func DecodeListClusterTasksResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (any, error) {
+		if restoreBody {
+			b, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, err
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer resp.Body.Close()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ListClusterTasksResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("control-plane", "list-cluster-tasks", err)
+			}
+			err = ValidateListClusterTasksResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("control-plane", "list-cluster-tasks", err)
+			}
+			res := NewListClusterTasksResponseOK(&body)
+			return res, nil
+		case http.StatusConflict:
+			var (
+				body ListClusterTasksClusterNotInitializedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("control-plane", "list-cluster-tasks", err)
+			}
+			err = ValidateListClusterTasksClusterNotInitializedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("control-plane", "list-cluster-tasks", err)
+			}
+			return nil, NewListClusterTasksClusterNotInitialized(&body)
+		case http.StatusBadRequest:
+			var (
+				body ListClusterTasksInvalidInputResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("control-plane", "list-cluster-tasks", err)
+			}
+			err = ValidateListClusterTasksInvalidInputResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("control-plane", "list-cluster-tasks", err)
+			}
+			return nil, NewListClusterTasksInvalidInput(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ListClusterTasksServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("control-plane", "list-cluster-tasks", err)
+			}
+			err = ValidateListClusterTasksServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("control-plane", "list-cluster-tasks", err)
+			}
+			return nil, NewListClusterTasksServerError(&body)
+		default:
+			body, _ := io.ReadAll(resp.Body)
+			return nil, goahttp.ErrInvalidResponse("control-plane", "list-cluster-tasks", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildGetClusterTaskRequest instantiates a HTTP request object with method
+// and path set to call the "control-plane" service "get-cluster-task" endpoint
+func (c *Client) BuildGetClusterTaskRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		taskID string
+	)
+	{
+		p, ok := v.(*controlplane.GetClusterTaskPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("control-plane", "get-cluster-task", "*controlplane.GetClusterTaskPayload", v)
+		}
+		taskID = p.TaskID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetClusterTaskControlPlanePath(taskID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("control-plane", "get-cluster-task", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// DecodeGetClusterTaskResponse returns a decoder for responses returned by the
+// control-plane get-cluster-task endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeGetClusterTaskResponse may return the following errors:
+//   - "cluster_not_initialized" (type *controlplane.APIError): http.StatusConflict
+//   - "invalid_input" (type *controlplane.APIError): http.StatusBadRequest
+//   - "not_found" (type *controlplane.APIError): http.StatusNotFound
+//   - "server_error" (type *controlplane.APIError): http.StatusInternalServerError
+//   - error: internal error
+func DecodeGetClusterTaskResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (any, error) {
+		if restoreBody {
+			b, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, err
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer resp.Body.Close()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetClusterTaskResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("control-plane", "get-cluster-task", err)
+			}
+			err = ValidateGetClusterTaskResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("control-plane", "get-cluster-task", err)
+			}
+			res := NewGetClusterTaskTaskOK(&body)
+			return res, nil
+		case http.StatusConflict:
+			var (
+				body GetClusterTaskClusterNotInitializedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("control-plane", "get-cluster-task", err)
+			}
+			err = ValidateGetClusterTaskClusterNotInitializedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("control-plane", "get-cluster-task", err)
+			}
+			return nil, NewGetClusterTaskClusterNotInitialized(&body)
+		case http.StatusBadRequest:
+			var (
+				body GetClusterTaskInvalidInputResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("control-plane", "get-cluster-task", err)
+			}
+			err = ValidateGetClusterTaskInvalidInputResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("control-plane", "get-cluster-task", err)
+			}
+			return nil, NewGetClusterTaskInvalidInput(&body)
+		case http.StatusNotFound:
+			var (
+				body GetClusterTaskNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("control-plane", "get-cluster-task", err)
+			}
+			err = ValidateGetClusterTaskNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("control-plane", "get-cluster-task", err)
+			}
+			return nil, NewGetClusterTaskNotFound(&body)
+		case http.StatusInternalServerError:
+			var (
+				body GetClusterTaskServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("control-plane", "get-cluster-task", err)
+			}
+			err = ValidateGetClusterTaskServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("control-plane", "get-cluster-task", err)
+			}
+			return nil, NewGetClusterTaskServerError(&body)
+		default:
+			body, _ := io.ReadAll(resp.Body)
+			return nil, goahttp.ErrInvalidResponse("control-plane", "get-cluster-task", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildGetClusterTaskLogRequest instantiates a HTTP request object with method
+// and path set to call the "control-plane" service "get-cluster-task-log"
+// endpoint
+func (c *Client) BuildGetClusterTaskLogRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		taskID string
+	)
+	{
+		p, ok := v.(*controlplane.GetClusterTaskLogPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("control-plane", "get-cluster-task-log", "*controlplane.GetClusterTaskLogPayload", v)
+		}
+		taskID = p.TaskID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetClusterTaskLogControlPlanePath(taskID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("control-plane", "get-cluster-task-log", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetClusterTaskLogRequest returns an encoder for requests sent to the
+// control-plane get-cluster-task-log server.
+func EncodeGetClusterTaskLogRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*controlplane.GetClusterTaskLogPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("control-plane", "get-cluster-task-log", "*controlplane.GetClusterTaskLogPayload", v)
+		}
+		values := req.URL.Query()
+		if p.AfterEntryID != nil {
+			values.Add("after_entry_id", *p.AfterEntryID)
+		}
+		if p.Limit != nil {
+			values.Add("limit", fmt.Sprintf("%v", *p.Limit))
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeGetClusterTaskLogResponse returns a decoder for responses returned by
+// the control-plane get-cluster-task-log endpoint. restoreBody controls
+// whether the response body should be restored after having been read.
+// DecodeGetClusterTaskLogResponse may return the following errors:
+//   - "cluster_not_initialized" (type *controlplane.APIError): http.StatusConflict
+//   - "invalid_input" (type *controlplane.APIError): http.StatusBadRequest
+//   - "not_found" (type *controlplane.APIError): http.StatusNotFound
+//   - "server_error" (type *controlplane.APIError): http.StatusInternalServerError
+//   - error: internal error
+func DecodeGetClusterTaskLogResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (any, error) {
+		if restoreBody {
+			b, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, err
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer resp.Body.Close()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetClusterTaskLogResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("control-plane", "get-cluster-task-log", err)
+			}
+			err = ValidateGetClusterTaskLogResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("control-plane", "get-cluster-task-log", err)
+			}
+			res := NewGetClusterTaskLogTaskLogOK(&body)
+			return res, nil
+		case http.StatusConflict:
+			var (
+				body GetClusterTaskLogClusterNotInitializedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("control-plane", "get-cluster-task-log", err)
+			}
+			err = ValidateGetClusterTaskLogClusterNotInitializedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("control-plane", "get-cluster-task-log", err)
+			}
+			return nil, NewGetClusterTaskLogClusterNotInitialized(&body)
+		case http.StatusBadRequest:
+			var (
+				body GetClusterTaskLogInvalidInputResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("control-plane", "get-cluster-task-log", err)
+			}
+			err = ValidateGetClusterTaskLogInvalidInputResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("control-plane", "get-cluster-task-log", err)
+			}
+			return nil, NewGetClusterTaskLogInvalidInput(&body)
+		case http.StatusNotFound:
+			var (
+				body GetClusterTaskLogNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("control-plane", "get-cluster-task-log", err)
+			}
+			err = ValidateGetClusterTaskLogNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("control-plane", "get-cluster-task-log", err)
+			}
+			return nil, NewGetClusterTaskLogNotFound(&body)
+		case http.StatusInternalServerError:
+			var (
+				body GetClusterTaskLogServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("control-plane", "get-cluster-task-log", err)
+			}
+			err = ValidateGetClusterTaskLogServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("control-plane", "get-cluster-task-log", err)
+			}
+			return nil, NewGetClusterTaskLogServerError(&body)
+		default:
+			body, _ := io.ReadAll(resp.Body)
+			return nil, goahttp.ErrInvalidResponse("control-plane", "get-cluster-task-log", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildListHostsRequest instantiates a HTTP request object with method and
 // path set to call the "control-plane" service "list-hosts" endpoint
 func (c *Client) BuildListHostsRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -4393,6 +4794,26 @@ func unmarshalTaskResponseBodyToControlplaneTask(v *TaskResponseBody) *controlpl
 	return res
 }
 
+// unmarshalTaskLogEntryResponseBodyToControlplaneTaskLogEntry builds a value
+// of type *controlplane.TaskLogEntry from a value of type
+// *TaskLogEntryResponseBody.
+func unmarshalTaskLogEntryResponseBodyToControlplaneTaskLogEntry(v *TaskLogEntryResponseBody) *controlplane.TaskLogEntry {
+	res := &controlplane.TaskLogEntry{
+		Timestamp: *v.Timestamp,
+		Message:   *v.Message,
+	}
+	if v.Fields != nil {
+		res.Fields = make(map[string]any, len(v.Fields))
+		for key, val := range v.Fields {
+			tk := key
+			tv := val
+			res.Fields[tk] = tv
+		}
+	}
+
+	return res
+}
+
 // unmarshalDatabaseSummaryResponseBodyToControlplaneDatabaseSummary builds a
 // value of type *controlplane.DatabaseSummary from a value of type
 // *DatabaseSummaryResponseBody.
@@ -7280,26 +7701,6 @@ func marshalDatabaseLocaleRequestBodyRequestBodyToControlplaneDatabaseLocale(v *
 		LcCollate: v.LcCollate,
 		LcCtype:   v.LcCtype,
 		IcuLocale: v.IcuLocale,
-	}
-
-	return res
-}
-
-// unmarshalTaskLogEntryResponseBodyToControlplaneTaskLogEntry builds a value
-// of type *controlplane.TaskLogEntry from a value of type
-// *TaskLogEntryResponseBody.
-func unmarshalTaskLogEntryResponseBodyToControlplaneTaskLogEntry(v *TaskLogEntryResponseBody) *controlplane.TaskLogEntry {
-	res := &controlplane.TaskLogEntry{
-		Timestamp: *v.Timestamp,
-		Message:   *v.Message,
-	}
-	if v.Fields != nil {
-		res.Fields = make(map[string]any, len(v.Fields))
-		for key, val := range v.Fields {
-			tk := key
-			tv := val
-			res.Fields[tk] = tv
-		}
 	}
 
 	return res

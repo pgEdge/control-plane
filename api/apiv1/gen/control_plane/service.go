@@ -25,6 +25,12 @@ type Service interface {
 	GetJoinOptions(context.Context, *ClusterJoinRequest) (res *ClusterJoinOptions, err error)
 	// Returns information about the cluster.
 	GetCluster(context.Context) (res *Cluster, err error)
+	// Lists all tasks for the cluster.
+	ListClusterTasks(context.Context, *ListClusterTasksPayload) (res *ListClusterTasksResponse, err error)
+	// Returns information about a particular task for the cluster.
+	GetClusterTask(context.Context, *GetClusterTaskPayload) (res *Task, err error)
+	// Returns the log of a particular task for the cluster.
+	GetClusterTaskLog(context.Context, *GetClusterTaskLogPayload) (res *TaskLog, err error)
 	// Lists all hosts within the cluster.
 	ListHosts(context.Context) (res *ListHostsResponse, err error)
 	// Returns information about a particular host in the cluster.
@@ -97,7 +103,7 @@ const ServiceName = "control-plane"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [30]string{"init-cluster", "join-cluster", "get-join-token", "get-join-options", "get-cluster", "list-hosts", "get-host", "remove-host", "list-databases", "create-database", "get-database", "update-database", "apply-upgrade", "delete-database", "backup-database-node", "switchover-database-node", "failover-database-node", "list-database-tasks", "get-database-task", "get-database-task-log", "list-host-tasks", "get-host-task", "get-host-task-log", "list-tasks", "restore-database", "get-version", "restart-instance", "stop-instance", "start-instance", "cancel-database-task"}
+var MethodNames = [33]string{"init-cluster", "join-cluster", "get-join-token", "get-join-options", "get-cluster", "list-cluster-tasks", "get-cluster-task", "get-cluster-task-log", "list-hosts", "get-host", "remove-host", "list-databases", "create-database", "get-database", "update-database", "apply-upgrade", "delete-database", "backup-database-node", "switchover-database-node", "failover-database-node", "list-database-tasks", "get-database-task", "get-database-task-log", "list-host-tasks", "get-host-task", "get-host-task-log", "list-tasks", "restore-database", "get-version", "restart-instance", "stop-instance", "start-instance", "cancel-database-task"}
 
 // A Control Plane API error.
 type APIError struct {
@@ -627,6 +633,24 @@ type FailoverDatabaseNodeResponse struct {
 	Task *Task `json:"task"`
 }
 
+// GetClusterTaskLogPayload is the payload type of the control-plane service
+// get-cluster-task-log method.
+type GetClusterTaskLogPayload struct {
+	// ID of the task to get the logs for.
+	TaskID string
+	// ID of the entry to start from.
+	AfterEntryID *string
+	// Maximum number of entries to return.
+	Limit *int
+}
+
+// GetClusterTaskPayload is the payload type of the control-plane service
+// get-cluster-task method.
+type GetClusterTaskPayload struct {
+	// ID of the task to get.
+	TaskID string
+}
+
 // GetDatabasePayload is the payload type of the control-plane service
 // get-database method.
 type GetDatabasePayload struct {
@@ -820,6 +844,24 @@ type InstanceSubscription struct {
 	Status string `json:"status"`
 }
 
+// ListClusterTasksPayload is the payload type of the control-plane service
+// list-cluster-tasks method.
+type ListClusterTasksPayload struct {
+	// ID of the task to start from.
+	AfterTaskID *string
+	// Maximum number of tasks to return.
+	Limit *int
+	// Sort order for the tasks.
+	SortOrder *string
+}
+
+// ListClusterTasksResponse is the result type of the control-plane service
+// list-cluster-tasks method.
+type ListClusterTasksResponse struct {
+	// The tasks for the cluster.
+	Tasks []*Task `json:"tasks"`
+}
+
 // ListDatabaseTasksPayload is the payload type of the control-plane service
 // list-database-tasks method.
 type ListDatabaseTasksPayload struct {
@@ -885,7 +927,7 @@ type ListHostsResponse struct {
 // ListTasksPayload is the payload type of the control-plane service list-tasks
 // method.
 type ListTasksPayload struct {
-	// Optional scope to filter tasks (database or host).
+	// Optional scope to filter tasks (database, host or cluster).
 	Scope *string
 	// Optional entity ID to filter tasks. Requires scope to be set.
 	EntityID *Identifier
@@ -1206,14 +1248,13 @@ type SwitchoverDatabaseNodeResponse struct {
 	Task *Task `json:"task"`
 }
 
-// Task is the result type of the control-plane service get-database-task
-// method.
+// Task is the result type of the control-plane service get-cluster-task method.
 type Task struct {
 	// The parent task ID of the task.
 	ParentID *string `json:"parent_id,omitempty"`
-	// The scope of the task (database or host).
+	// The scope of the task (database, host or cluster).
 	Scope string `json:"scope"`
-	// The entity ID (database_id or host_id) that this task belongs to.
+	// The entity ID (database_id, host_id or cluster_id) that this task belongs to.
 	EntityID string `json:"entity_id"`
 	// The database ID of the task.
 	DatabaseID *string `json:"database_id,omitempty"`
@@ -1237,12 +1278,13 @@ type Task struct {
 	Error *string `json:"error,omitempty"`
 }
 
-// TaskLog is the result type of the control-plane service
-// get-database-task-log method.
+// TaskLog is the result type of the control-plane service get-cluster-task-log
+// method.
 type TaskLog struct {
-	// The scope of the task (database or host).
+	// The scope of the task (database, host or cluster).
 	Scope string `json:"scope"`
-	// The entity ID (database_id or host_id) that this task log belongs to.
+	// The entity ID (database_id, host_id or cluster_id) that this task log
+	// belongs to.
 	EntityID string `json:"entity_id"`
 	// The database ID of the task log. Deprecated: use entity_id instead.
 	DatabaseID *string `json:"database_id,omitempty"`

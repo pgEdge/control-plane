@@ -166,6 +166,78 @@ func (s *PostInitHandlers) GetCluster(ctx context.Context) (*api.Cluster, error)
 	return cluster, nil
 }
 
+func (s *PostInitHandlers) ListClusterTasks(ctx context.Context, req *api.ListClusterTasksPayload) (*api.ListClusterTasksResponse, error) {
+	options, err := taskListOptionsFromCluster(req)
+	if err != nil {
+		return nil, makeInvalidInputErr(err)
+	}
+	clusterID, err := s.clusterID(ctx)
+	if err != nil {
+		return nil, apiErr(err)
+	}
+
+	tasks, err := s.taskSvc.GetTasks(ctx, task.ScopeCluster, clusterID, options)
+	if err != nil {
+		return nil, apiErr(err)
+	}
+
+	return &api.ListClusterTasksResponse{
+		Tasks: tasksToAPI(tasks),
+	}, nil
+}
+
+func (s *PostInitHandlers) GetClusterTask(ctx context.Context, req *api.GetClusterTaskPayload) (*api.Task, error) {
+	taskID, err := uuid.Parse(req.TaskID)
+	if err != nil {
+		return nil, ErrInvalidTaskID
+	}
+	clusterID, err := s.clusterID(ctx)
+	if err != nil {
+		return nil, apiErr(err)
+	}
+
+	t, err := s.taskSvc.GetTask(ctx, task.ScopeCluster, clusterID, taskID)
+	if err != nil {
+		return nil, apiErr(err)
+	}
+
+	return taskToAPI(t), nil
+}
+
+func (s *PostInitHandlers) GetClusterTaskLog(ctx context.Context, req *api.GetClusterTaskLogPayload) (*api.TaskLog, error) {
+	taskID, err := uuid.Parse(req.TaskID)
+	if err != nil {
+		return nil, ErrInvalidTaskID
+	}
+	options, err := taskLogOptionsFromCluster(req)
+	if err != nil {
+		return nil, makeInvalidInputErr(err)
+	}
+	clusterID, err := s.clusterID(ctx)
+	if err != nil {
+		return nil, apiErr(err)
+	}
+
+	t, err := s.taskSvc.GetTask(ctx, task.ScopeCluster, clusterID, taskID)
+	if err != nil {
+		return nil, apiErr(err)
+	}
+	log, err := s.taskSvc.GetTaskLog(ctx, task.ScopeCluster, clusterID, taskID, options)
+	if err != nil {
+		return nil, apiErr(err)
+	}
+
+	return taskLogToAPI(log, t.Status), nil
+}
+
+func (s *PostInitHandlers) clusterID(ctx context.Context) (string, error) {
+	stored, err := s.clusterSvc.Get(ctx)
+	if err != nil {
+		return "", err
+	}
+	return stored.ID, nil
+}
+
 func (s *PostInitHandlers) ListHosts(ctx context.Context) (*api.ListHostsResponse, error) {
 	hosts, err := s.hostSvc.GetAllHosts(ctx)
 	if err != nil {
@@ -1282,26 +1354,9 @@ func (s *PostInitHandlers) ListTasks(ctx context.Context, req *api.ListTasksPayl
 		return nil, makeInvalidInputErr(err)
 	}
 
-	options := task.TaskListOptions{}
-	if req.Limit != nil {
-		options.Limit = *req.Limit
-	}
-	if req.AfterTaskID != nil {
-		afterTaskID, err := uuid.Parse(*req.AfterTaskID)
-		if err != nil {
-			return nil, makeInvalidInputErr(fmt.Errorf("invalid after task ID %q: %w", *req.AfterTaskID, err))
-		}
-		options.AfterTaskID = afterTaskID
-	}
-	if req.SortOrder != nil {
-		switch *req.SortOrder {
-		case "asc", "ascend", "ascending":
-			options.SortOrder = task.SortAscend
-		case "desc", "descend", "descending":
-			options.SortOrder = task.SortDescend
-		default:
-			return nil, makeInvalidInputErr(fmt.Errorf("invalid sort order %q", *req.SortOrder))
-		}
+	options, err := taskListOptionsFromParams(req.AfterTaskID, req.Limit, req.SortOrder)
+	if err != nil {
+		return nil, makeInvalidInputErr(err)
 	}
 
 	tasks, err := s.taskSvc.GetTasks(ctx, scope, entityID, options)

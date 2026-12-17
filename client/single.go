@@ -51,6 +51,9 @@ func NewSingleServerClient(server ServerConfig) (*SingleServerClient, error) {
 			JoinClusterEndpoint:            cli.JoinCluster(),
 			GetJoinTokenEndpoint:           cli.GetJoinToken(),
 			GetClusterEndpoint:             cli.GetCluster(),
+			ListClusterTasksEndpoint:       cli.ListClusterTasks(),
+			GetClusterTaskEndpoint:         cli.GetClusterTask(),
+			GetClusterTaskLogEndpoint:      cli.GetClusterTaskLog(),
 			ListHostsEndpoint:              cli.ListHosts(),
 			GetHostEndpoint:                cli.GetHost(),
 			RemoveHostEndpoint:             cli.RemoveHost(),
@@ -96,6 +99,21 @@ func (c *SingleServerClient) GetJoinToken(ctx context.Context) (*api.ClusterJoin
 
 func (c *SingleServerClient) GetCluster(ctx context.Context) (*api.Cluster, error) {
 	resp, err := c.api.GetCluster(ctx)
+	return resp, translateErr(err)
+}
+
+func (c *SingleServerClient) ListClusterTasks(ctx context.Context, req *api.ListClusterTasksPayload) (*api.ListClusterTasksResponse, error) {
+	resp, err := c.api.ListClusterTasks(ctx, req)
+	return resp, translateErr(err)
+}
+
+func (c *SingleServerClient) GetClusterTask(ctx context.Context, req *api.GetClusterTaskPayload) (*api.Task, error) {
+	resp, err := c.api.GetClusterTask(ctx, req)
+	return resp, translateErr(err)
+}
+
+func (c *SingleServerClient) GetClusterTaskLog(ctx context.Context, req *api.GetClusterTaskLogPayload) (*api.TaskLog, error) {
+	resp, err := c.api.GetClusterTaskLog(ctx, req)
 	return resp, translateErr(err)
 }
 
@@ -214,6 +232,47 @@ func (c *SingleServerClient) WaitForHostTask(ctx context.Context, req *api.GetHo
 	return c.waitForTask(ctx, func(ctx context.Context) (*api.Task, error) {
 		return c.GetHostTask(ctx, req)
 	})
+}
+
+func (c *SingleServerClient) WaitForClusterTask(ctx context.Context, req *api.GetClusterTaskPayload) (*api.Task, error) {
+	return c.waitForTask(ctx, func(ctx context.Context) (*api.Task, error) {
+		return c.GetClusterTask(ctx, req)
+	})
+}
+
+func (c *SingleServerClient) FollowClusterTask(ctx context.Context, req *api.GetClusterTaskLogPayload, handler func(e *api.TaskLogEntry)) error {
+	curr := *req
+	return c.followClusterTask(ctx, &curr, handler)
+}
+
+// followClusterTask moves req.AfterEntryID past the entries it has handled, so
+// that a caller can resume from the same req after an error without handling
+// any entry twice.
+func (c *SingleServerClient) followClusterTask(ctx context.Context, req *api.GetClusterTaskLogPayload, handler func(e *api.TaskLogEntry)) error {
+	ticker := time.NewTicker(taskPollInterval)
+	defer ticker.Stop()
+
+	for {
+		taskLog, err := c.GetClusterTaskLog(ctx, req)
+		if err != nil {
+			return err
+		}
+		for _, entry := range taskLog.Entries {
+			handler(entry)
+		}
+		if taskLog.LastEntryID != nil {
+			req.AfterEntryID = taskLog.LastEntryID
+		}
+		if taskEnded[taskLog.TaskStatus] {
+			return nil
+		}
+
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticker.C:
+		}
+	}
 }
 
 func (c *SingleServerClient) waitForTask(ctx context.Context, getTask func(context.Context) (*api.Task, error)) (*api.Task, error) {

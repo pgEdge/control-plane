@@ -23,7 +23,7 @@ import (
 //	command (subcommand1|subcommand2|...)
 func UsageCommands() []string {
 	return []string{
-		"control-plane (init-cluster|join-cluster|get-join-token|get-join-options|get-cluster|list-hosts|get-host|remove-host|list-databases|create-database|get-database|update-database|apply-upgrade|delete-database|backup-database-node|switchover-database-node|failover-database-node|list-database-tasks|get-database-task|get-database-task-log|list-host-tasks|get-host-task|get-host-task-log|list-tasks|restore-database|get-version|restart-instance|stop-instance|start-instance|cancel-database-task)",
+		"control-plane (init-cluster|join-cluster|get-join-token|get-join-options|get-cluster|list-cluster-tasks|get-cluster-task|get-cluster-task-log|list-hosts|get-host|remove-host|list-databases|create-database|get-database|update-database|apply-upgrade|delete-database|backup-database-node|switchover-database-node|failover-database-node|list-database-tasks|get-database-task|get-database-task-log|list-host-tasks|get-host-task|get-host-task-log|list-tasks|restore-database|get-version|restart-instance|stop-instance|start-instance|cancel-database-task)",
 	}
 }
 
@@ -57,6 +57,19 @@ func ParseEndpoint(
 		controlPlaneGetJoinOptionsBodyFlag = controlPlaneGetJoinOptionsFlags.String("body", "REQUIRED", "")
 
 		controlPlaneGetClusterFlags = flag.NewFlagSet("get-cluster", flag.ExitOnError)
+
+		controlPlaneListClusterTasksFlags           = flag.NewFlagSet("list-cluster-tasks", flag.ExitOnError)
+		controlPlaneListClusterTasksAfterTaskIDFlag = controlPlaneListClusterTasksFlags.String("after-task-id", "", "")
+		controlPlaneListClusterTasksLimitFlag       = controlPlaneListClusterTasksFlags.String("limit", "", "")
+		controlPlaneListClusterTasksSortOrderFlag   = controlPlaneListClusterTasksFlags.String("sort-order", "", "")
+
+		controlPlaneGetClusterTaskFlags      = flag.NewFlagSet("get-cluster-task", flag.ExitOnError)
+		controlPlaneGetClusterTaskTaskIDFlag = controlPlaneGetClusterTaskFlags.String("task-id", "REQUIRED", "ID of the task to get.")
+
+		controlPlaneGetClusterTaskLogFlags            = flag.NewFlagSet("get-cluster-task-log", flag.ExitOnError)
+		controlPlaneGetClusterTaskLogTaskIDFlag       = controlPlaneGetClusterTaskLogFlags.String("task-id", "REQUIRED", "ID of the task to get the logs for.")
+		controlPlaneGetClusterTaskLogAfterEntryIDFlag = controlPlaneGetClusterTaskLogFlags.String("after-entry-id", "", "")
+		controlPlaneGetClusterTaskLogLimitFlag        = controlPlaneGetClusterTaskLogFlags.String("limit", "", "")
 
 		controlPlaneListHostsFlags = flag.NewFlagSet("list-hosts", flag.ExitOnError)
 
@@ -178,6 +191,9 @@ func ParseEndpoint(
 	controlPlaneGetJoinTokenFlags.Usage = controlPlaneGetJoinTokenUsage
 	controlPlaneGetJoinOptionsFlags.Usage = controlPlaneGetJoinOptionsUsage
 	controlPlaneGetClusterFlags.Usage = controlPlaneGetClusterUsage
+	controlPlaneListClusterTasksFlags.Usage = controlPlaneListClusterTasksUsage
+	controlPlaneGetClusterTaskFlags.Usage = controlPlaneGetClusterTaskUsage
+	controlPlaneGetClusterTaskLogFlags.Usage = controlPlaneGetClusterTaskLogUsage
 	controlPlaneListHostsFlags.Usage = controlPlaneListHostsUsage
 	controlPlaneGetHostFlags.Usage = controlPlaneGetHostUsage
 	controlPlaneRemoveHostFlags.Usage = controlPlaneRemoveHostUsage
@@ -252,6 +268,15 @@ func ParseEndpoint(
 
 			case "get-cluster":
 				epf = controlPlaneGetClusterFlags
+
+			case "list-cluster-tasks":
+				epf = controlPlaneListClusterTasksFlags
+
+			case "get-cluster-task":
+				epf = controlPlaneGetClusterTaskFlags
+
+			case "get-cluster-task-log":
+				epf = controlPlaneGetClusterTaskLogFlags
 
 			case "list-hosts":
 				epf = controlPlaneListHostsFlags
@@ -366,6 +391,15 @@ func ParseEndpoint(
 				data, err = controlplanec.BuildGetJoinOptionsPayload(*controlPlaneGetJoinOptionsBodyFlag)
 			case "get-cluster":
 				endpoint = c.GetCluster()
+			case "list-cluster-tasks":
+				endpoint = c.ListClusterTasks()
+				data, err = controlplanec.BuildListClusterTasksPayload(*controlPlaneListClusterTasksAfterTaskIDFlag, *controlPlaneListClusterTasksLimitFlag, *controlPlaneListClusterTasksSortOrderFlag)
+			case "get-cluster-task":
+				endpoint = c.GetClusterTask()
+				data, err = controlplanec.BuildGetClusterTaskPayload(*controlPlaneGetClusterTaskTaskIDFlag)
+			case "get-cluster-task-log":
+				endpoint = c.GetClusterTaskLog()
+				data, err = controlplanec.BuildGetClusterTaskLogPayload(*controlPlaneGetClusterTaskLogTaskIDFlag, *controlPlaneGetClusterTaskLogAfterEntryIDFlag, *controlPlaneGetClusterTaskLogLimitFlag)
 			case "list-hosts":
 				endpoint = c.ListHosts()
 			case "get-host":
@@ -460,6 +494,9 @@ func controlPlaneUsage() {
 	fmt.Fprintln(os.Stderr, `    get-join-token: Gets the join token for this cluster.`)
 	fmt.Fprintln(os.Stderr, `    get-join-options: Internal endpoint for other cluster members seeking to join this cluster.`)
 	fmt.Fprintln(os.Stderr, `    get-cluster: Returns information about the cluster.`)
+	fmt.Fprintln(os.Stderr, `    list-cluster-tasks: Lists all tasks for the cluster.`)
+	fmt.Fprintln(os.Stderr, `    get-cluster-task: Returns information about a particular task for the cluster.`)
+	fmt.Fprintln(os.Stderr, `    get-cluster-task-log: Returns the log of a particular task for the cluster.`)
 	fmt.Fprintln(os.Stderr, `    list-hosts: Lists all hosts within the cluster.`)
 	fmt.Fprintln(os.Stderr, `    get-host: Returns information about a particular host in the cluster.`)
 	fmt.Fprintln(os.Stderr, `    remove-host: Removes a host from the cluster.`)
@@ -573,6 +610,68 @@ func controlPlaneGetClusterUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "control-plane get-cluster")
+}
+
+func controlPlaneListClusterTasksUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] control-plane list-cluster-tasks", os.Args[0])
+	fmt.Fprint(os.Stderr, " -after-task-id STRING")
+	fmt.Fprint(os.Stderr, " -limit INT")
+	fmt.Fprint(os.Stderr, " -sort-order STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Lists all tasks for the cluster.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -after-task-id STRING: `)
+	fmt.Fprintln(os.Stderr, `    -limit INT: `)
+	fmt.Fprintln(os.Stderr, `    -sort-order STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "control-plane list-cluster-tasks --after-task-id \"3c875a27-f6a6-4c1c-ba5f-6972fb1fc348\" --limit 100 --sort-order \"ascend\"")
+}
+
+func controlPlaneGetClusterTaskUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] control-plane get-cluster-task", os.Args[0])
+	fmt.Fprint(os.Stderr, " -task-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Returns information about a particular task for the cluster.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -task-id STRING: ID of the task to get.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "control-plane get-cluster-task --task-id \"3c875a27-f6a6-4c1c-ba5f-6972fb1fc348\"")
+}
+
+func controlPlaneGetClusterTaskLogUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] control-plane get-cluster-task-log", os.Args[0])
+	fmt.Fprint(os.Stderr, " -task-id STRING")
+	fmt.Fprint(os.Stderr, " -after-entry-id STRING")
+	fmt.Fprint(os.Stderr, " -limit INT")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Returns the log of a particular task for the cluster.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -task-id STRING: ID of the task to get the logs for.`)
+	fmt.Fprintln(os.Stderr, `    -after-entry-id STRING: `)
+	fmt.Fprintln(os.Stderr, `    -limit INT: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "control-plane get-cluster-task-log --task-id \"3c875a27-f6a6-4c1c-ba5f-6972fb1fc348\" --after-entry-id \"3c875a27-f6a6-4c1c-ba5f-6972fb1fc348\" --limit 100")
 }
 
 func controlPlaneListHostsUsage() {

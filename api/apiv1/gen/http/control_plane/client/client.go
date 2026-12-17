@@ -37,6 +37,18 @@ type Client struct {
 	// endpoint.
 	GetClusterDoer goahttp.Doer
 
+	// ListClusterTasks Doer is the HTTP client used to make requests to the
+	// list-cluster-tasks endpoint.
+	ListClusterTasksDoer goahttp.Doer
+
+	// GetClusterTask Doer is the HTTP client used to make requests to the
+	// get-cluster-task endpoint.
+	GetClusterTaskDoer goahttp.Doer
+
+	// GetClusterTaskLog Doer is the HTTP client used to make requests to the
+	// get-cluster-task-log endpoint.
+	GetClusterTaskLogDoer goahttp.Doer
+
 	// ListHosts Doer is the HTTP client used to make requests to the list-hosts
 	// endpoint.
 	ListHostsDoer goahttp.Doer
@@ -163,6 +175,9 @@ func NewClient(
 		GetJoinTokenDoer:           doer,
 		GetJoinOptionsDoer:         doer,
 		GetClusterDoer:             doer,
+		ListClusterTasksDoer:       doer,
+		GetClusterTaskDoer:         doer,
+		GetClusterTaskLogDoer:      doer,
 		ListHostsDoer:              doer,
 		GetHostDoer:                doer,
 		RemoveHostDoer:             doer,
@@ -301,6 +316,73 @@ func (c *Client) GetCluster() goa.Endpoint {
 		resp, err := c.GetClusterDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("control-plane", "get-cluster", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListClusterTasks returns an endpoint that makes HTTP requests to the
+// control-plane service list-cluster-tasks server.
+func (c *Client) ListClusterTasks() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListClusterTasksRequest(c.encoder)
+		decodeResponse = DecodeListClusterTasksResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListClusterTasksRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListClusterTasksDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("control-plane", "list-cluster-tasks", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetClusterTask returns an endpoint that makes HTTP requests to the
+// control-plane service get-cluster-task server.
+func (c *Client) GetClusterTask() goa.Endpoint {
+	var (
+		decodeResponse = DecodeGetClusterTaskResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetClusterTaskRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetClusterTaskDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("control-plane", "get-cluster-task", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetClusterTaskLog returns an endpoint that makes HTTP requests to the
+// control-plane service get-cluster-task-log server.
+func (c *Client) GetClusterTaskLog() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetClusterTaskLogRequest(c.encoder)
+		decodeResponse = DecodeGetClusterTaskLogResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetClusterTaskLogRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetClusterTaskLogDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("control-plane", "get-cluster-task-log", err)
 		}
 		return decodeResponse(resp)
 	}
