@@ -183,8 +183,8 @@ func (c *Candidate) checkClaim(ctx context.Context) error {
 			return fmt.Errorf("failed to check for existing leader: %w", err)
 		}
 
-		c.isLeader.Store(curr.LeaderID == c.candidateID)
 		if curr.LeaderID != c.candidateID {
+			c.isLeader.Store(false)
 			return nil
 		}
 
@@ -201,6 +201,10 @@ func (c *Candidate) checkClaim(ctx context.Context) error {
 			return fmt.Errorf("failed to refresh claim: %w", err)
 		}
 
+		// This candidate only acts as leader once its claim is renewed,
+		// because the claim could have expired if it stepped down after a
+		// failed renewal.
+		c.isLeader.Store(true)
 		return nil
 	}
 	return fmt.Errorf("failed to refresh claim after %d retries", maxRetries)
