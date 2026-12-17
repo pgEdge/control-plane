@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/cschleiden/go-workflows/workflow"
 	"github.com/google/uuid"
@@ -15,6 +16,19 @@ import (
 // RotateCAWorkflowInstanceID is fixed so that only one rotation can run at a
 // time.
 const RotateCAWorkflowInstanceID = "rotate-ca"
+
+const (
+	// refreshHostTimeout bounds RefreshHostCertificates and RestartHost, which
+	// only need the host to be running.
+	refreshHostTimeout = 5 * time.Minute
+	// waitForRestartTimeout bounds WaitForHostRestart, which retries for up to
+	// 10 minutes while the host restarts.
+	waitForRestartTimeout = 15 * time.Minute
+)
+
+// errHostActivityTimeout is returned when a host doesn't complete an activity
+// in time, e.g. because it didn't come back after restarting.
+var errHostActivityTimeout = errors.New("timed out waiting for host")
 
 type RotateCAInput struct {
 	ClusterID string    `json:"cluster_id"`
@@ -152,7 +166,7 @@ func (w *Workflows) rotateCARound(
 		}
 		var errs []error
 		for i, future := range futures {
-			if _, err := future.Get(ctx); err != nil {
+			if _, err := awaitHostActivity(ctx, future, refreshHostTimeout); err != nil {
 				errs = append(errs, fmt.Errorf("host %s: %w", ready.HostIDs[i], err))
 			}
 		}
@@ -187,9 +201,9 @@ func (w *Workflows) refreshAndRestartHost(
 	logTaskEvent func(task.LogEntry),
 	hostID string,
 ) error {
-	refreshed, err := w.Activities.
-		ExecuteRefreshHostCertificates(ctx, &activities.RefreshHostCertificatesInput{HostID: hostID}).
-		Get(ctx)
+	refreshed, err := awaitHostActivity(ctx, w.Activities.
+		ExecuteRefreshHostCertificates(ctx, &activities.RefreshHostCertificatesInput{HostID: hostID}),
+		refreshHostTimeout)
 	if err != nil {
 		return fmt.Errorf("failed to refresh certificates on host '%s': %w", hostID, err)
 	}
@@ -203,18 +217,18 @@ func (w *Workflows) refreshAndRestartHost(
 		Message: fmt.Sprintf("restarting host '%s' to load the CA bundle", hostID),
 	})
 
-	restarted, err := w.Activities.
-		ExecuteRestartHost(ctx, &activities.RestartHostInput{HostID: hostID}).
-		Get(ctx)
+	restarted, err := awaitHostActivity(ctx, w.Activities.
+		ExecuteRestartHost(ctx, &activities.RestartHostInput{HostID: hostID}),
+		refreshHostTimeout)
 	if err != nil {
 		return fmt.Errorf("failed to restart host '%s': %w", hostID, err)
 	}
-	_, err = w.Activities.
+	_, err = awaitHostActivity(ctx, w.Activities.
 		ExecuteWaitForHostRestart(ctx, &activities.WaitForHostRestartInput{
 			HostID:      hostID,
 			RequestedAt: restarted.RequestedAt,
-		}).
-		Get(ctx)
+		}),
+		waitForRestartTimeout)
 	if err != nil {
 		return fmt.Errorf("failed to wait for host '%s' to restart: %w", hostID, err)
 	}
@@ -224,4 +238,31 @@ func (w *Workflows) refreshAndRestartHost(
 	})
 
 	return nil
+}
+
+// awaitHostActivity waits for an activity that runs on a host's queue, and
+// fails if it doesn't complete within the timeout. An activity on a host's
+// queue only runs, and only retries, while that host is running. Without a
+// timeout, the rotation would wait forever for a host that doesn't come back,
+// and it would block every later rotation because its instance ID is fixed.
+func awaitHostActivity[T any](ctx workflow.Context, future workflow.Future[T], timeout time.Duration) (T, error) {
+	timerCtx, cancelTimer := workflow.WithCancel(ctx)
+	defer cancelTimer()
+	timer := workflow.ScheduleTimer(timerCtx, timeout)
+
+	var result T
+	var err error
+	workflow.Select(ctx,
+		workflow.Await(future, func(ctx workflow.Context, f workflow.Future[T]) {
+			result, err = f.Get(ctx)
+		}),
+		workflow.Await(timer, func(ctx workflow.Context, _ workflow.Future[any]) {
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				err = ctxErr
+			} else {
+				err = fmt.Errorf("%w after %s", errHostActivityTimeout, timeout)
+			}
+		}),
+	)
+	return result, err
 }
