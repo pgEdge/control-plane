@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/pgEdge/control-plane/server/internal/storage"
 	"github.com/pgEdge/control-plane/server/internal/storage/storagetest"
 	"github.com/pgEdge/control-plane/server/internal/testutils"
 )
@@ -51,5 +52,18 @@ func TestCandidateRecovery(t *testing.T) {
 
 		c.lockAndCheckClaim(ctx)
 		assert.False(t, c.IsLeader())
+	})
+
+	t.Run("releases a claim it holds after stepping down", func(t *testing.T) {
+		ctx := t.Context()
+		c := newCandidate(t)
+
+		// Simulates stepping down after a failed renewal while the claim is
+		// still held.
+		c.isLeader.Store(false)
+
+		require.NoError(t, c.Stop(ctx))
+		_, err := store.GetByKey(c.electionName).Exec(ctx)
+		assert.ErrorIs(t, err, storage.ErrNotFound)
 	})
 }

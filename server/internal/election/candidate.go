@@ -35,6 +35,11 @@ type Candidate struct {
 	done         chan struct{}
 	errCh        chan error
 	onClaim      []ClaimHandler
+
+	// holdsClaim records whether this candidate holds the claim, which can
+	// be true while isLeader is false after a failed renewal. It's guarded
+	// by mu.
+	holdsClaim bool
 }
 
 // NewCandidate creates a new Candidate instance to participate in the specified
@@ -178,6 +183,7 @@ func (c *Candidate) checkClaim(ctx context.Context) error {
 		curr, err := c.store.GetByKey(c.electionName).Exec(ctx)
 		switch {
 		case errors.Is(err, storage.ErrNotFound):
+			c.holdsClaim = false
 			return c.attemptClaim(ctx)
 		case err != nil:
 			return fmt.Errorf("failed to check for existing leader: %w", err)
@@ -185,6 +191,7 @@ func (c *Candidate) checkClaim(ctx context.Context) error {
 
 		if curr.LeaderID != c.candidateID {
 			c.isLeader.Store(false)
+			c.holdsClaim = false
 			return nil
 		}
 
@@ -205,6 +212,7 @@ func (c *Candidate) checkClaim(ctx context.Context) error {
 		// because the claim could have expired if it stepped down after a
 		// failed renewal.
 		c.isLeader.Store(true)
+		c.holdsClaim = true
 		return nil
 	}
 	return fmt.Errorf("failed to refresh claim after %d retries", maxRetries)
@@ -224,6 +232,7 @@ func (c *Candidate) attemptClaim(ctx context.Context) error {
 	switch {
 	case err == nil:
 		c.isLeader.Store(true)
+		c.holdsClaim = true
 		c.logger.Debug().Msg("successfully claimed leadership")
 		for _, handler := range c.onClaim {
 			go handler(ctx)
@@ -232,6 +241,7 @@ func (c *Candidate) attemptClaim(ctx context.Context) error {
 		return fmt.Errorf("failed to claim leadership: %w", err)
 	default:
 		c.isLeader.Store(false)
+		c.holdsClaim = false
 	}
 
 	return nil
@@ -277,7 +287,9 @@ func (c *Candidate) release(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, c.ttl)
 	defer cancel()
 
-	if !c.isLeader.Load() {
+	// A candidate that stepped down after a failed renewal can still hold
+	// the claim, so this checks holdsClaim rather than isLeader.
+	if !c.holdsClaim {
 		return nil
 	}
 
@@ -287,6 +299,7 @@ func (c *Candidate) release(ctx context.Context) error {
 		// Happens when the claim has expired since the last time we checked it
 		// and no one else has claimed it.
 		c.isLeader.Store(false)
+		c.holdsClaim = false
 		return nil
 	case err != nil:
 		return fmt.Errorf("failed to fetch current leader: %w", err)
@@ -294,6 +307,7 @@ func (c *Candidate) release(ctx context.Context) error {
 		// Happens when the claim has expired since the last time we checked it
 		// and someone else has claimed it.
 		c.isLeader.Store(false)
+		c.holdsClaim = false
 		return nil
 	}
 
@@ -303,11 +317,13 @@ func (c *Candidate) release(ctx context.Context) error {
 		// Happens when the claim has expired after the above check and someone
 		// else has claimed it.
 		c.isLeader.Store(false)
+		c.holdsClaim = false
 		return nil
 	case err != nil:
 		return fmt.Errorf("failed to release leadership claim: %w", err)
 	}
 
 	c.isLeader.Store(false)
+	c.holdsClaim = false
 	return nil
 }
