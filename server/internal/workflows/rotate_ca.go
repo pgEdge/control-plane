@@ -217,8 +217,13 @@ func (w *Workflows) refreshAndRestartHost(
 		Message: fmt.Sprintf("restarting host '%s' to load the CA bundle", hostID),
 	})
 
+	// The deadline stops a request that the host picks up after this wait
+	// has timed out from restarting the host.
 	restarted, err := awaitHostActivity(ctx, w.Activities.
-		ExecuteRestartHost(ctx, &activities.RestartHostInput{HostID: hostID}),
+		ExecuteRestartHost(ctx, &activities.RestartHostInput{
+			HostID:   hostID,
+			Deadline: workflow.Now(ctx).Add(refreshHostTimeout),
+		}),
 		refreshHostTimeout)
 	if err != nil {
 		return fmt.Errorf("failed to restart host '%s': %w", hostID, err)

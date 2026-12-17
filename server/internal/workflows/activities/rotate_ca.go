@@ -163,7 +163,13 @@ func (a *Activities) RefreshHostCertificates(ctx context.Context, input *Refresh
 
 type RestartHostInput struct {
 	HostID string `json:"host_id"`
+	// Deadline is when the workflow stops waiting for this activity. After
+	// it, the activity fails without restarting the host, because the
+	// workflow has already given up on it.
+	Deadline time.Time `json:"deadline"`
 }
+
+var errRestartExpired = errors.New("restart request expired")
 
 type RestartHostOutput struct {
 	RequestedAt time.Time `json:"requested_at"`
@@ -182,9 +188,16 @@ func (a *Activities) ExecuteRestartHost(
 	return workflow.ExecuteActivity[*RestartHostOutput](ctx, options, a.RestartHost, input)
 }
 
-// RestartHost shuts this server down shortly after the activity returns. The
-// server's orchestrator, such as Docker Swarm or systemd, restarts it.
-func (a *Activities) RestartHost(ctx context.Context, _ *RestartHostInput) (*RestartHostOutput, error) {
+// RestartHost makes this server restart in place shortly after the activity
+// returns. It does nothing if its deadline has passed. The deadline comes from another host's
+// clock, but it's minutes away, so ordinary clock skew doesn't matter.
+func (a *Activities) RestartHost(ctx context.Context, input *RestartHostInput) (*RestartHostOutput, error) {
+	if input == nil {
+		return nil, errors.New("input is nil")
+	}
+	if !input.Deadline.IsZero() && time.Now().After(input.Deadline) {
+		return nil, fmt.Errorf("%w: deadline was %s", errRestartExpired, input.Deadline.Format(time.RFC3339))
+	}
 	restarter, err := do.Invoke[*restart.Requester](a.Injector)
 	if err != nil {
 		return nil, err
