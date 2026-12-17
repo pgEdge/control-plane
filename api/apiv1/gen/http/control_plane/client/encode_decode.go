@@ -174,6 +174,7 @@ func EncodeJoinClusterRequest(encoder func(*http.Request) goahttp.Encoder) func(
 // response body should be restored after having been read.
 // DecodeJoinClusterResponse may return the following errors:
 //   - "host_already_in_cluster" (type *controlplane.APIError): http.StatusConflict
+//   - "operation_already_in_progress" (type *controlplane.APIError): http.StatusConflict
 //   - "invalid_join_token" (type *controlplane.APIError): http.StatusUnauthorized
 //   - "invalid_input" (type *controlplane.APIError): http.StatusBadRequest
 //   - "server_error" (type *controlplane.APIError): http.StatusInternalServerError
@@ -196,19 +197,40 @@ func DecodeJoinClusterResponse(decoder func(*http.Response) goahttp.Decoder, res
 		case http.StatusNoContent:
 			return nil, nil
 		case http.StatusConflict:
-			var (
-				body JoinClusterHostAlreadyInClusterResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("control-plane", "join-cluster", err)
+			en := resp.Header.Get("goa-error")
+			switch en {
+			case "host_already_in_cluster":
+				var (
+					body JoinClusterHostAlreadyInClusterResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("control-plane", "join-cluster", err)
+				}
+				err = ValidateJoinClusterHostAlreadyInClusterResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("control-plane", "join-cluster", err)
+				}
+				return nil, NewJoinClusterHostAlreadyInCluster(&body)
+			case "operation_already_in_progress":
+				var (
+					body JoinClusterOperationAlreadyInProgressResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("control-plane", "join-cluster", err)
+				}
+				err = ValidateJoinClusterOperationAlreadyInProgressResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("control-plane", "join-cluster", err)
+				}
+				return nil, NewJoinClusterOperationAlreadyInProgress(&body)
+			default:
+				body, _ := io.ReadAll(resp.Body)
+				return nil, goahttp.ErrInvalidResponse("control-plane", "join-cluster", resp.StatusCode, string(body))
 			}
-			err = ValidateJoinClusterHostAlreadyInClusterResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("control-plane", "join-cluster", err)
-			}
-			return nil, NewJoinClusterHostAlreadyInCluster(&body)
 		case http.StatusUnauthorized:
 			var (
 				body JoinClusterInvalidJoinTokenResponseBody
@@ -381,6 +403,7 @@ func EncodeGetJoinOptionsRequest(encoder func(*http.Request) goahttp.Encoder) fu
 // response body should be restored after having been read.
 // DecodeGetJoinOptionsResponse may return the following errors:
 //   - "cluster_not_initialized" (type *controlplane.APIError): http.StatusConflict
+//   - "operation_already_in_progress" (type *controlplane.APIError): http.StatusConflict
 //   - "invalid_join_token" (type *controlplane.APIError): http.StatusUnauthorized
 //   - "invalid_input" (type *controlplane.APIError): http.StatusBadRequest
 //   - "server_error" (type *controlplane.APIError): http.StatusInternalServerError
@@ -416,19 +439,40 @@ func DecodeGetJoinOptionsResponse(decoder func(*http.Response) goahttp.Decoder, 
 			res := NewGetJoinOptionsClusterJoinOptionsOK(&body)
 			return res, nil
 		case http.StatusConflict:
-			var (
-				body GetJoinOptionsClusterNotInitializedResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("control-plane", "get-join-options", err)
+			en := resp.Header.Get("goa-error")
+			switch en {
+			case "cluster_not_initialized":
+				var (
+					body GetJoinOptionsClusterNotInitializedResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("control-plane", "get-join-options", err)
+				}
+				err = ValidateGetJoinOptionsClusterNotInitializedResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("control-plane", "get-join-options", err)
+				}
+				return nil, NewGetJoinOptionsClusterNotInitialized(&body)
+			case "operation_already_in_progress":
+				var (
+					body GetJoinOptionsOperationAlreadyInProgressResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("control-plane", "get-join-options", err)
+				}
+				err = ValidateGetJoinOptionsOperationAlreadyInProgressResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("control-plane", "get-join-options", err)
+				}
+				return nil, NewGetJoinOptionsOperationAlreadyInProgress(&body)
+			default:
+				body, _ := io.ReadAll(resp.Body)
+				return nil, goahttp.ErrInvalidResponse("control-plane", "get-join-options", resp.StatusCode, string(body))
 			}
-			err = ValidateGetJoinOptionsClusterNotInitializedResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("control-plane", "get-join-options", err)
-			}
-			return nil, NewGetJoinOptionsClusterNotInitialized(&body)
 		case http.StatusUnauthorized:
 			var (
 				body GetJoinOptionsInvalidJoinTokenResponseBody

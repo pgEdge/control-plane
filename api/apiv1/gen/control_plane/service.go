@@ -1406,6 +1406,11 @@ func MakeInvalidInput(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "invalid_input", false, false, false)
 }
 
+// MakeOperationAlreadyInProgress builds a goa.ServiceError from an error.
+func MakeOperationAlreadyInProgress(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "operation_already_in_progress", false, false, false)
+}
+
 // MakeClusterNotInitialized builds a goa.ServiceError from an error.
 func MakeClusterNotInitialized(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "cluster_not_initialized", false, false, false)
@@ -1419,11 +1424,6 @@ func MakeDatabaseNotModifiable(err error) *goa.ServiceError {
 // MakeHostUnreachable builds a goa.ServiceError from an error.
 func MakeHostUnreachable(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "host_unreachable", false, false, false)
-}
-
-// MakeOperationAlreadyInProgress builds a goa.ServiceError from an error.
-func MakeOperationAlreadyInProgress(err error) *goa.ServiceError {
-	return goa.NewServiceError(err, "operation_already_in_progress", false, false, false)
 }
 
 // MakePartiallyUpgraded builds a goa.ServiceError from an error.

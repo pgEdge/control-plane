@@ -95,6 +95,7 @@ var _ = g.Service("control-plane", func() {
 		g.Error("host_already_in_cluster")
 		g.Error("invalid_join_token")
 		g.Error("invalid_input")
+		g.Error("operation_already_in_progress")
 
 		g.HTTP(func() {
 			g.POST("/v1/cluster/join")
@@ -124,6 +125,7 @@ var _ = g.Service("control-plane", func() {
 		g.Error("cluster_not_initialized")
 		g.Error("invalid_join_token")
 		g.Error("invalid_input")
+		g.Error("operation_already_in_progress")
 
 		g.HTTP(func() {
 			g.POST("/v1/internal/cluster/join-options")

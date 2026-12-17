@@ -590,6 +590,16 @@ type JoinClusterHostAlreadyInClusterResponseBody struct {
 	Message string `json:"message"`
 }
 
+// JoinClusterOperationAlreadyInProgressResponseBody is the type of the
+// "control-plane" service "join-cluster" endpoint HTTP response body for the
+// "operation_already_in_progress" error.
+type JoinClusterOperationAlreadyInProgressResponseBody struct {
+	// The name of the error.
+	Name string `json:"name"`
+	// The error message.
+	Message string `json:"message"`
+}
+
 // JoinClusterInvalidJoinTokenResponseBody is the type of the "control-plane"
 // service "join-cluster" endpoint HTTP response body for the
 // "invalid_join_token" error.
@@ -644,6 +654,16 @@ type GetJoinTokenServerErrorResponseBody struct {
 // "control-plane" service "get-join-options" endpoint HTTP response body for
 // the "cluster_not_initialized" error.
 type GetJoinOptionsClusterNotInitializedResponseBody struct {
+	// The name of the error.
+	Name string `json:"name"`
+	// The error message.
+	Message string `json:"message"`
+}
+
+// GetJoinOptionsOperationAlreadyInProgressResponseBody is the type of the
+// "control-plane" service "get-join-options" endpoint HTTP response body for
+// the "operation_already_in_progress" error.
+type GetJoinOptionsOperationAlreadyInProgressResponseBody struct {
 	// The name of the error.
 	Name string `json:"name"`
 	// The error message.
@@ -4114,6 +4134,17 @@ func NewJoinClusterHostAlreadyInClusterResponseBody(res *controlplane.APIError) 
 	return body
 }
 
+// NewJoinClusterOperationAlreadyInProgressResponseBody builds the HTTP
+// response body from the result of the "join-cluster" endpoint of the
+// "control-plane" service.
+func NewJoinClusterOperationAlreadyInProgressResponseBody(res *controlplane.APIError) *JoinClusterOperationAlreadyInProgressResponseBody {
+	body := &JoinClusterOperationAlreadyInProgressResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewJoinClusterInvalidJoinTokenResponseBody builds the HTTP response body
 // from the result of the "join-cluster" endpoint of the "control-plane"
 // service.
@@ -4171,6 +4202,17 @@ func NewGetJoinTokenServerErrorResponseBody(res *controlplane.APIError) *GetJoin
 // "control-plane" service.
 func NewGetJoinOptionsClusterNotInitializedResponseBody(res *controlplane.APIError) *GetJoinOptionsClusterNotInitializedResponseBody {
 	body := &GetJoinOptionsClusterNotInitializedResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetJoinOptionsOperationAlreadyInProgressResponseBody builds the HTTP
+// response body from the result of the "get-join-options" endpoint of the
+// "control-plane" service.
+func NewGetJoinOptionsOperationAlreadyInProgressResponseBody(res *controlplane.APIError) *GetJoinOptionsOperationAlreadyInProgressResponseBody {
+	body := &GetJoinOptionsOperationAlreadyInProgressResponseBody{
 		Name:    res.Name,
 		Message: res.Message,
 	}

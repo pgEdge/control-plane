@@ -590,6 +590,16 @@ type JoinClusterHostAlreadyInClusterResponseBody struct {
 	Message *string `json:"message"`
 }
 
+// JoinClusterOperationAlreadyInProgressResponseBody is the type of the
+// "control-plane" service "join-cluster" endpoint HTTP response body for the
+// "operation_already_in_progress" error.
+type JoinClusterOperationAlreadyInProgressResponseBody struct {
+	// The name of the error.
+	Name *string `json:"name"`
+	// The error message.
+	Message *string `json:"message"`
+}
+
 // JoinClusterInvalidJoinTokenResponseBody is the type of the "control-plane"
 // service "join-cluster" endpoint HTTP response body for the
 // "invalid_join_token" error.
@@ -644,6 +654,16 @@ type GetJoinTokenServerErrorResponseBody struct {
 // "control-plane" service "get-join-options" endpoint HTTP response body for
 // the "cluster_not_initialized" error.
 type GetJoinOptionsClusterNotInitializedResponseBody struct {
+	// The name of the error.
+	Name *string `json:"name"`
+	// The error message.
+	Message *string `json:"message"`
+}
+
+// GetJoinOptionsOperationAlreadyInProgressResponseBody is the type of the
+// "control-plane" service "get-join-options" endpoint HTTP response body for
+// the "operation_already_in_progress" error.
+type GetJoinOptionsOperationAlreadyInProgressResponseBody struct {
 	// The name of the error.
 	Name *string `json:"name"`
 	// The error message.
@@ -3658,6 +3678,17 @@ func NewJoinClusterHostAlreadyInCluster(body *JoinClusterHostAlreadyInClusterRes
 	return v
 }
 
+// NewJoinClusterOperationAlreadyInProgress builds a control-plane service
+// join-cluster endpoint operation_already_in_progress error.
+func NewJoinClusterOperationAlreadyInProgress(body *JoinClusterOperationAlreadyInProgressResponseBody) *controlplane.APIError {
+	v := &controlplane.APIError{
+		Name:    *body.Name,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
 // NewJoinClusterInvalidJoinToken builds a control-plane service join-cluster
 // endpoint invalid_join_token error.
 func NewJoinClusterInvalidJoinToken(body *JoinClusterInvalidJoinTokenResponseBody) *controlplane.APIError {
@@ -3740,6 +3771,17 @@ func NewGetJoinOptionsClusterJoinOptionsOK(body *GetJoinOptionsResponseBody) *co
 // NewGetJoinOptionsClusterNotInitialized builds a control-plane service
 // get-join-options endpoint cluster_not_initialized error.
 func NewGetJoinOptionsClusterNotInitialized(body *GetJoinOptionsClusterNotInitializedResponseBody) *controlplane.APIError {
+	v := &controlplane.APIError{
+		Name:    *body.Name,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetJoinOptionsOperationAlreadyInProgress builds a control-plane service
+// get-join-options endpoint operation_already_in_progress error.
+func NewGetJoinOptionsOperationAlreadyInProgress(body *GetJoinOptionsOperationAlreadyInProgressResponseBody) *controlplane.APIError {
 	v := &controlplane.APIError{
 		Name:    *body.Name,
 		Message: *body.Message,
@@ -5890,6 +5932,12 @@ func ValidateJoinClusterHostAlreadyInClusterResponseBody(body *JoinClusterHostAl
 	return
 }
 
+// ValidateJoinClusterOperationAlreadyInProgressResponseBody runs a no-op
+// validation on join-cluster_operation_already_in_progress_response_body
+func ValidateJoinClusterOperationAlreadyInProgressResponseBody(body *JoinClusterOperationAlreadyInProgressResponseBody) (err error) {
+	return
+}
+
 // ValidateJoinClusterInvalidJoinTokenResponseBody runs a no-op validation on
 // join-cluster_invalid_join_token_response_body
 func ValidateJoinClusterInvalidJoinTokenResponseBody(body *JoinClusterInvalidJoinTokenResponseBody) (err error) {
@@ -5923,6 +5971,12 @@ func ValidateGetJoinTokenServerErrorResponseBody(body *GetJoinTokenServerErrorRe
 // ValidateGetJoinOptionsClusterNotInitializedResponseBody runs a no-op
 // validation on get-join-options_cluster_not_initialized_response_body
 func ValidateGetJoinOptionsClusterNotInitializedResponseBody(body *GetJoinOptionsClusterNotInitializedResponseBody) (err error) {
+	return
+}
+
+// ValidateGetJoinOptionsOperationAlreadyInProgressResponseBody runs a no-op
+// validation on get-join-options_operation_already_in_progress_response_body
+func ValidateGetJoinOptionsOperationAlreadyInProgressResponseBody(body *GetJoinOptionsOperationAlreadyInProgressResponseBody) (err error) {
 	return
 }
 

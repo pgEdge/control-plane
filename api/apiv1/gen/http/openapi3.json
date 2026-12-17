@@ -386,7 +386,7 @@
             }
           },
           "409": {
-            "description": "host_already_in_cluster: Conflict response.",
+            "description": "operation_already_in_progress: Conflict response.",
             "content": {
               "application/json": {
                 "schema": {

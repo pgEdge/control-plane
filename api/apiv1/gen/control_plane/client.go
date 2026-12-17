@@ -111,6 +111,7 @@ func (c *Client) InitCluster(ctx context.Context, p *InitClusterRequest) (res *C
 //   - "host_already_in_cluster" (type *goa.ServiceError)
 //   - "invalid_join_token" (type *goa.ServiceError)
 //   - "invalid_input" (type *goa.ServiceError)
+//   - "operation_already_in_progress" (type *goa.ServiceError)
 //   - "server_error" (type *goa.ServiceError)
 //   - error: internal error
 func (c *Client) JoinCluster(ctx context.Context, p *ClusterJoinToken) (err error) {
@@ -139,6 +140,7 @@ func (c *Client) GetJoinToken(ctx context.Context) (res *ClusterJoinToken, err e
 //   - "cluster_not_initialized" (type *goa.ServiceError)
 //   - "invalid_join_token" (type *goa.ServiceError)
 //   - "invalid_input" (type *goa.ServiceError)
+//   - "operation_already_in_progress" (type *goa.ServiceError)
 //   - "server_error" (type *goa.ServiceError)
 //   - error: internal error
 func (c *Client) GetJoinOptions(ctx context.Context, p *ClusterJoinRequest) (res *ClusterJoinOptions, err error) {
