@@ -287,24 +287,40 @@ func (a *Activities) PrepareDatabaseUpdates(ctx context.Context, input *PrepareD
 	}
 
 	updates := make([]*DatabaseUpdate, 0, len(dbs))
+	prepared := make([]preparedDatabase, 0, len(dbs))
 	for _, db := range dbs {
-		update, err := a.prepareDatabaseUpdate(ctx, db, input.ParentTaskID)
+		update, prevState, err := a.prepareDatabaseUpdate(ctx, db, input.ParentTaskID)
 		if err != nil {
-			a.releaseDatabaseUpdates(ctx, dbs[:len(updates)], updates)
+			a.releaseDatabaseUpdates(ctx, prepared)
 			return nil, err
 		}
 		updates = append(updates, update)
+		prepared = append(prepared, preparedDatabase{
+			databaseID: db.DatabaseID,
+			prevState:  prevState,
+			taskID:     update.TaskID,
+		})
 	}
 
 	return &PrepareDatabaseUpdatesOutput{Updates: updates}, nil
 }
 
-func (a *Activities) prepareDatabaseUpdate(ctx context.Context, db *database.Database, parentTaskID uuid.UUID) (*DatabaseUpdate, error) {
-	// The current spec is used, rather than db.Spec, so that an update that
-	// completed after the databases were listed isn't undone.
-	updated, err := a.DatabaseService.MarkDatabaseModifying(ctx, db.DatabaseID)
+// preparedDatabase records what prepareDatabaseUpdate changed, so that
+// releaseDatabaseUpdates can undo it.
+type preparedDatabase struct {
+	databaseID string
+	prevState  database.DatabaseState
+	taskID     uuid.UUID
+}
+
+// prepareDatabaseUpdate marks the database as modifying and creates its update
+// task. It returns the state the database was in, for releaseDatabaseUpdates.
+func (a *Activities) prepareDatabaseUpdate(ctx context.Context, db *database.Database, parentTaskID uuid.UUID) (*DatabaseUpdate, database.DatabaseState, error) {
+	// The current spec and state are used, rather than db's, so that an
+	// update that completed after the databases were listed isn't undone.
+	updated, prevState, err := a.DatabaseService.MarkDatabaseModifying(ctx, db.DatabaseID)
 	if err != nil {
-		return nil, fmt.Errorf("failed to mark database '%s' as modifying: %w", db.DatabaseID, err)
+		return nil, "", fmt.Errorf("failed to mark database '%s' as modifying: %w", db.DatabaseID, err)
 	}
 	t, err := a.TaskSvc.CreateTask(ctx, task.Options{
 		Scope:      task.ScopeDatabase,
@@ -313,28 +329,28 @@ func (a *Activities) prepareDatabaseUpdate(ctx context.Context, db *database.Dat
 		ParentID:   parentTaskID,
 	})
 	if err != nil {
-		if stateErr := a.DatabaseService.UpdateDatabaseState(ctx, db.DatabaseID, database.DatabaseStateModifying, db.RawState); stateErr != nil {
+		if stateErr := a.DatabaseService.UpdateDatabaseState(ctx, db.DatabaseID, database.DatabaseStateModifying, prevState); stateErr != nil {
 			err = errors.Join(err, stateErr)
 		}
-		return nil, fmt.Errorf("failed to create update task for database '%s': %w", db.DatabaseID, err)
+		return nil, "", fmt.Errorf("failed to create update task for database '%s': %w", db.DatabaseID, err)
 	}
 	return &DatabaseUpdate{
 		TaskID:    t.TaskID,
 		Spec:      updated.Spec,
 		Variables: updated.Variables(),
-	}, nil
+	}, prevState, nil
 }
 
 // releaseDatabaseUpdates undoes prepareDatabaseUpdate for each database, so
 // that a failed rotation doesn't leave databases unmodifiable.
-func (a *Activities) releaseDatabaseUpdates(ctx context.Context, dbs []*database.Database, updates []*DatabaseUpdate) {
+func (a *Activities) releaseDatabaseUpdates(ctx context.Context, prepared []preparedDatabase) {
 	logger := activity.Logger(ctx)
-	for i, db := range dbs {
-		if err := a.DatabaseService.UpdateDatabaseState(ctx, db.DatabaseID, database.DatabaseStateModifying, db.RawState); err != nil {
-			logger.Error("failed to restore database state", "database_id", db.DatabaseID, "error", err)
+	for _, p := range prepared {
+		if err := a.DatabaseService.UpdateDatabaseState(ctx, p.databaseID, database.DatabaseStateModifying, p.prevState); err != nil {
+			logger.Error("failed to restore database state", "database_id", p.databaseID, "error", err)
 		}
-		if err := a.TaskSvc.DeleteTask(ctx, task.ScopeDatabase, db.DatabaseID, updates[i].TaskID); err != nil {
-			logger.Error("failed to delete database update task", "database_id", db.DatabaseID, "error", err)
+		if err := a.TaskSvc.DeleteTask(ctx, task.ScopeDatabase, p.databaseID, p.taskID); err != nil {
+			logger.Error("failed to delete database update task", "database_id", p.databaseID, "error", err)
 		}
 	}
 }
