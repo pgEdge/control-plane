@@ -162,6 +162,21 @@ func (s *Service) CertificatesOutdated(caCert []byte, certPEMs ...[]byte) bool {
 	return false
 }
 
+// CARotationStatus reloads the CA and reports whether it needs rotating.
+func (s *Service) CARotationStatus(ctx context.Context, now time.Time) (RotationStatus, error) {
+	if err := s.Reload(ctx); err != nil {
+		return RotationStatus{}, err
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	return RotationStatus{
+		NeedsRotation: NeedsRotation(s.ca.Cert, now),
+		NotBefore:     s.ca.Cert.NotBefore,
+		NotAfter:      s.ca.Cert.NotAfter,
+	}, nil
+}
+
 // BeginRotation creates the next CA, which is trusted alongside the current
 // CA until CompleteRotation. It does nothing if a rotation is in progress.
 func (s *Service) BeginRotation(ctx context.Context) error {

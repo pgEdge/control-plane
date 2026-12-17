@@ -382,3 +382,85 @@ func pemBlocks(t *testing.T, data []byte) [][]byte {
 		blocks = append(blocks, block.Bytes)
 	}
 }
+
+func TestNeedsRotation(t *testing.T) {
+	p384, err := certificates.CreateRootCA()
+	require.NoError(t, err)
+	issued := p384.Cert.NotBefore
+	halfLife := p384.Cert.NotAfter.Sub(issued) / 2
+
+	for _, tc := range []struct {
+		name     string
+		ca       *x509.Certificate
+		now      time.Time
+		expected bool
+	}{
+		{"P-256, freshly issued", newP256RootCA(t).Cert, time.Now(), true},
+		{"P-384 when issued", p384.Cert, issued, false},
+		{"P-384 just before half its lifetime", p384.Cert, issued.Add(halfLife - time.Minute), false},
+		{"P-384 just after half its lifetime", p384.Cert, issued.Add(halfLife + time.Minute), true},
+		{"P-384 expired", p384.Cert, p384.Cert.NotAfter.Add(time.Minute), true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.expected, certificates.NeedsRotation(tc.ca, tc.now))
+		})
+	}
+}
+
+func TestServiceCARotationStatus(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("new CA", func(t *testing.T) {
+		etcd := storagetest.NewEtcdTestServer(t)
+		store := certificates.NewStore(etcd.Client(t), uuid.NewString())
+		service := certificates.NewService(store)
+		require.NoError(t, service.Start(ctx))
+
+		status, err := service.CARotationStatus(ctx, time.Now())
+		require.NoError(t, err)
+		assert.False(t, status.NeedsRotation)
+		assert.WithinDuration(t, status.NotBefore.Add(certificates.CAValidity), status.NotAfter, time.Minute)
+	})
+
+	t.Run("P-256 CA until rotated", func(t *testing.T) {
+		etcd := storagetest.NewEtcdTestServer(t)
+		store := certificates.NewStore(etcd.Client(t), uuid.NewString())
+		stored, err := certificates.RootCAToStored(newP256RootCA(t))
+		require.NoError(t, err)
+		require.NoError(t, store.CA.Create(stored).Exec(ctx))
+
+		service := certificates.NewService(store)
+		require.NoError(t, service.Start(ctx))
+
+		status, err := service.CARotationStatus(ctx, time.Now())
+		require.NoError(t, err)
+		assert.True(t, status.NeedsRotation)
+
+		// Rotate through a second instance so that CARotationStatus must
+		// reload to notice.
+		other := certificates.NewService(store)
+		require.NoError(t, other.Start(ctx))
+		require.NoError(t, other.BeginRotation(ctx))
+		require.NoError(t, other.BeginReissue(ctx))
+		require.NoError(t, other.CompleteRotation(ctx))
+
+		status, err = service.CARotationStatus(ctx, time.Now())
+		require.NoError(t, err)
+		assert.False(t, status.NeedsRotation)
+	})
+}
+
+func TestRotationStatusUrgent(t *testing.T) {
+	issued := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	status := certificates.RotationStatus{
+		NeedsRotation: true,
+		NotBefore:     issued,
+		NotAfter:      issued.Add(400 * 24 * time.Hour),
+	}
+	lastQuarter := status.NotAfter.Add(-100 * 24 * time.Hour)
+
+	assert.False(t, status.Urgent(issued.Add(200*24*time.Hour)), "at half its lifetime")
+	assert.False(t, status.Urgent(lastQuarter.Add(-time.Minute)), "just before the last quarter")
+	assert.True(t, status.Urgent(lastQuarter.Add(time.Minute)), "just after the last quarter")
+	assert.True(t, status.Urgent(status.NotAfter.Add(time.Minute)), "expired")
+}
