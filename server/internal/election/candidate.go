@@ -19,7 +19,8 @@ type ClaimHandler func(ctx context.Context)
 
 // Candidate participates in a single named election. Once elected, candidate
 // maintains leadership until its Stop method is called or until it fails to
-// renew its leadership claim.
+// renew its leadership claim. If a renewal fails, it stops acting as leader
+// until a later renewal succeeds.
 type Candidate struct {
 	mu           sync.Mutex
 	running      bool
@@ -95,9 +96,7 @@ func (c *Candidate) Start(ctx context.Context) error {
 			case <-done:
 				return
 			case <-ticker.C:
-				if err := c.lockAndCheckClaim(ctx); err != nil {
-					c.errCh <- err
-				}
+				c.lockAndCheckClaim(ctx)
 			}
 		}
 	}()
@@ -139,8 +138,9 @@ func (c *Candidate) Stop(ctx context.Context) error {
 	return c.release(ctx)
 }
 
-// Error returns a channel that receives errors encountered during election
-// operations such as claim attempts, renewals, or watch failures.
+// Error returns a channel that receives errors from the election's watch.
+// Failed claim attempts and renewals aren't sent here: they're logged and
+// retried.
 func (c *Candidate) Error() <-chan error {
 	return c.errCh
 }
@@ -152,11 +152,24 @@ func (c *Candidate) AddHandlers(handlers ...ClaimHandler) {
 	c.onClaim = append(c.onClaim, handlers...)
 }
 
-func (c *Candidate) lockAndCheckClaim(ctx context.Context) error {
+// lockAndCheckClaim renews this candidate's claim, or attempts to claim
+// leadership if no one holds it. A failure is logged and retried on the next
+// tick rather than returned, because it's usually transient, e.g. while etcd
+// elects a new leader. Until a check succeeds, this candidate doesn't act as
+// leader, because its claim could expire before it's renewed.
+func (c *Candidate) lockAndCheckClaim(ctx context.Context) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	return c.checkClaim(ctx)
+	err := c.checkClaim(ctx)
+	if err == nil || ctx.Err() != nil {
+		return
+	}
+	if c.isLeader.Swap(false) {
+		c.logger.Warn().Err(err).Msg("failed to renew leadership claim, stepping down until it's renewed")
+	} else {
+		c.logger.Warn().Err(err).Msg("failed to check leadership claim, will retry")
+	}
 }
 
 func (c *Candidate) checkClaim(ctx context.Context) error {
@@ -229,9 +242,7 @@ func (c *Candidate) watch(ctx context.Context, done chan struct{}) error {
 			// The delete event will fire simultaneously with the ticker in some
 			// types of outages, so the claim might have already been created
 			// when this handler runs, even though its for a 'delete' event.
-			if err := c.lockAndCheckClaim(ctx); err != nil {
-				return err
-			}
+			c.lockAndCheckClaim(ctx)
 		case storage.EventTypeError:
 			c.logger.Warn().Err(evt.Err).Msg("encountered a watch error")
 		case storage.EventTypeUnknown:
