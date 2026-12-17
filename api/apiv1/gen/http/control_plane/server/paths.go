@@ -36,6 +36,11 @@ func GetClusterControlPlanePath() string {
 	return "/v1/cluster"
 }
 
+// RotateCaControlPlanePath returns the URL path to the control-plane service rotate-ca HTTP endpoint.
+func RotateCaControlPlanePath() string {
+	return "/v1/cluster/rotate-ca"
+}
+
 // ListClusterTasksControlPlanePath returns the URL path to the control-plane service list-cluster-tasks HTTP endpoint.
 func ListClusterTasksControlPlanePath() string {
 	return "/v1/cluster/tasks"

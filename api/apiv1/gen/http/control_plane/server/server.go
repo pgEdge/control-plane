@@ -25,6 +25,7 @@ type Server struct {
 	GetJoinToken           http.Handler
 	GetJoinOptions         http.Handler
 	GetCluster             http.Handler
+	RotateCa               http.Handler
 	ListClusterTasks       http.Handler
 	GetClusterTask         http.Handler
 	GetClusterTaskLog      http.Handler
@@ -93,6 +94,7 @@ func New(
 			{"GetJoinToken", "GET", "/v1/cluster/join-token"},
 			{"GetJoinOptions", "POST", "/v1/internal/cluster/join-options"},
 			{"GetCluster", "GET", "/v1/cluster"},
+			{"RotateCa", "POST", "/v1/cluster/rotate-ca"},
 			{"ListClusterTasks", "GET", "/v1/cluster/tasks"},
 			{"GetClusterTask", "GET", "/v1/cluster/tasks/{task_id}"},
 			{"GetClusterTaskLog", "GET", "/v1/cluster/tasks/{task_id}/logs"},
@@ -128,6 +130,7 @@ func New(
 		GetJoinToken:           NewGetJoinTokenHandler(e.GetJoinToken, mux, decoder, encoder, errhandler, formatter),
 		GetJoinOptions:         NewGetJoinOptionsHandler(e.GetJoinOptions, mux, decoder, encoder, errhandler, formatter),
 		GetCluster:             NewGetClusterHandler(e.GetCluster, mux, decoder, encoder, errhandler, formatter),
+		RotateCa:               NewRotateCaHandler(e.RotateCa, mux, decoder, encoder, errhandler, formatter),
 		ListClusterTasks:       NewListClusterTasksHandler(e.ListClusterTasks, mux, decoder, encoder, errhandler, formatter),
 		GetClusterTask:         NewGetClusterTaskHandler(e.GetClusterTask, mux, decoder, encoder, errhandler, formatter),
 		GetClusterTaskLog:      NewGetClusterTaskLogHandler(e.GetClusterTaskLog, mux, decoder, encoder, errhandler, formatter),
@@ -170,6 +173,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.GetJoinToken = m(s.GetJoinToken)
 	s.GetJoinOptions = m(s.GetJoinOptions)
 	s.GetCluster = m(s.GetCluster)
+	s.RotateCa = m(s.RotateCa)
 	s.ListClusterTasks = m(s.ListClusterTasks)
 	s.GetClusterTask = m(s.GetClusterTask)
 	s.GetClusterTaskLog = m(s.GetClusterTaskLog)
@@ -210,6 +214,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountGetJoinTokenHandler(mux, h.GetJoinToken)
 	MountGetJoinOptionsHandler(mux, h.GetJoinOptions)
 	MountGetClusterHandler(mux, h.GetCluster)
+	MountRotateCaHandler(mux, h.RotateCa)
 	MountListClusterTasksHandler(mux, h.ListClusterTasks)
 	MountGetClusterTaskHandler(mux, h.GetClusterTask)
 	MountGetClusterTaskLogHandler(mux, h.GetClusterTaskLog)
@@ -480,6 +485,52 @@ func NewGetClusterHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "get-cluster")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "control-plane")
+		var err error
+		res, err := endpoint(ctx, nil)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountRotateCaHandler configures the mux to serve the "control-plane" service
+// "rotate-ca" endpoint.
+func MountRotateCaHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/v1/cluster/rotate-ca", f)
+}
+
+// NewRotateCaHandler creates a HTTP handler which loads the HTTP request and
+// calls the "control-plane" service "rotate-ca" endpoint.
+func NewRotateCaHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		encodeResponse = EncodeRotateCaResponse(encoder)
+		encodeError    = EncodeRotateCaError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "rotate-ca")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "control-plane")
 		var err error
 		res, err := endpoint(ctx, nil)

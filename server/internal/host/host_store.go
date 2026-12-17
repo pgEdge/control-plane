@@ -32,6 +32,9 @@ type StoredHost struct {
 	// means that no services are supported, so they must not be omitted.
 	SupportedServices      map[string][]string `json:"supported_services"`
 	DefaultServiceVersions map[string]string   `json:"default_service_versions"`
+	// ControlPlaneVersion is empty in records written by Control Plane
+	// versions that didn't report it.
+	ControlPlaneVersion string `json:"control_plane_version,omitempty"`
 }
 
 type HostStore struct {

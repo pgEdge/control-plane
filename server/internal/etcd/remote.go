@@ -165,7 +165,7 @@ func (r *RemoteEtcd) AddHost(ctx context.Context, opts HostCredentialOptions) (*
 		return nil, err
 	}
 
-	return CreateHostCredentials(ctx, client, r.certSvc, opts)
+	return addHost(ctx, client, r.certSvc, opts)
 }
 
 func (r *RemoteEtcd) RemoveHost(ctx context.Context, hostID string) error {
@@ -184,20 +184,20 @@ func (r *RemoteEtcd) RemoveHost(ctx context.Context, hostID string) error {
 	return nil
 }
 
-func (r *RemoteEtcd) JoinToken() (string, error) {
+func (r *RemoteEtcd) JoinToken(ctx context.Context) (string, error) {
 	if r.certSvc == nil {
 		return "", errors.New("etcd not initialized")
 	}
 
-	return r.certSvc.JoinToken(), nil
+	return JoinToken(ctx, r.certSvc)
 }
 
-func (r *RemoteEtcd) VerifyJoinToken(in string) error {
+func (r *RemoteEtcd) VerifyJoinToken(ctx context.Context, in string) error {
 	if r.certSvc == nil {
 		return errors.New("etcd not initialized")
 	}
 
-	return VerifyJoinToken(r.certSvc, in)
+	return VerifyJoinToken(ctx, r.certSvc, in)
 }
 
 func (r *RemoteEtcd) Shutdown() error {
@@ -318,4 +318,8 @@ func (r *RemoteEtcd) ChangeMode(ctx context.Context, mode config.EtcdMode) (Etcd
 	}
 
 	return embedded, nil
+}
+
+func (r *RemoteEtcd) WriteHostCertificates(ctx context.Context) (bool, error) {
+	return writeHostCertificates(ctx, r.certSvc, r.cfg.Config(), false)
 }

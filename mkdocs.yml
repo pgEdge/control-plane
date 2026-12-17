@@ -77,6 +77,7 @@ nav:
       - Container Image Management: using/image-management.md
       - Backup & Restore: using/backup-restore.md
       - Tasks & Logs: using/tasks-logs.md
+      - Rotating the Certificate Authority: using/rotate-ca.md
       - Read Replicas: using/read-replicas.md
       - Managing Database Instances: using/database-instances.md
       - Deleting a Database: using/delete-db.md

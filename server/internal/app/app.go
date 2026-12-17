@@ -19,6 +19,7 @@ import (
 	"github.com/pgEdge/control-plane/server/internal/monitor"
 	"github.com/pgEdge/control-plane/server/internal/orchestrator"
 	"github.com/pgEdge/control-plane/server/internal/resource"
+	"github.com/pgEdge/control-plane/server/internal/restart"
 	"github.com/pgEdge/control-plane/server/internal/scheduler"
 	"github.com/pgEdge/control-plane/server/internal/workflows"
 )
@@ -202,6 +203,12 @@ func (a *App) runInitialized(parentCtx context.Context) error {
 		return handleError(fmt.Errorf("failed to start scheduler service: %w", err))
 	}
 
+	restarter, err := do.Invoke[*restart.Requester](a.i)
+	if err != nil {
+		return handleError(fmt.Errorf("failed to initialize restart requester: %w", err))
+	}
+	a.addErrorProducer(parentCtx, restarter)
+
 	worker, err := do.Invoke[*workflows.Worker](a.i)
 	if err != nil {
 		return handleError(fmt.Errorf("failed to initialize worker: %w", err))
@@ -232,7 +239,10 @@ func (a *App) shutdown(reason error) error {
 	defer a.logger.Info().Msg("shutdown complete")
 	defer a.serviceCtxCancel()
 
-	if reason != nil {
+	switch {
+	case errors.Is(reason, restart.ErrRequested):
+		a.logger.Info().Msg("shutting down to restart")
+	case reason != nil:
 		a.logger.Err(reason).Msg("shutting down due to error")
 	}
 

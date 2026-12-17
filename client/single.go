@@ -51,6 +51,7 @@ func NewSingleServerClient(server ServerConfig) (*SingleServerClient, error) {
 			JoinClusterEndpoint:            cli.JoinCluster(),
 			GetJoinTokenEndpoint:           cli.GetJoinToken(),
 			GetClusterEndpoint:             cli.GetCluster(),
+			RotateCaEndpoint:               cli.RotateCa(),
 			ListClusterTasksEndpoint:       cli.ListClusterTasks(),
 			GetClusterTaskEndpoint:         cli.GetClusterTask(),
 			GetClusterTaskLogEndpoint:      cli.GetClusterTaskLog(),
@@ -99,6 +100,11 @@ func (c *SingleServerClient) GetJoinToken(ctx context.Context) (*api.ClusterJoin
 
 func (c *SingleServerClient) GetCluster(ctx context.Context) (*api.Cluster, error) {
 	resp, err := c.api.GetCluster(ctx)
+	return resp, translateErr(err)
+}
+
+func (c *SingleServerClient) RotateCA(ctx context.Context) (*api.RotateCAResponse, error) {
+	resp, err := c.api.RotateCa(ctx)
 	return resp, translateErr(err)
 }
 

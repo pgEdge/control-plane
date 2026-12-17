@@ -42,6 +42,7 @@ const (
 	TypeFailover        Type = "failover"
 	TypeRemoveHost      Type = "remove_host"
 	TypeUpgrade         Type = "upgrade"
+	TypeRotateCA        Type = "rotate_ca"
 )
 
 type Status string

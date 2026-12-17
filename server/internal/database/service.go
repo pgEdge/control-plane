@@ -122,6 +122,38 @@ func (s *Service) UpdateDatabase(ctx context.Context, state DatabaseState, spec 
 	return s.applySpecUpdate(ctx, currentSpec, currentDB, spec, state)
 }
 
+// MarkDatabaseModifying marks the database as modifying and returns it with its
+// current spec, along with the stored state it replaced, so that the caller can
+// restore that state if it can't go on. Unlike UpdateDatabase, it never
+// replaces the stored spec, so it can't undo a change made after the caller
+// last read the database.
+func (s *Service) MarkDatabaseModifying(ctx context.Context, databaseID string) (*Database, DatabaseState, error) {
+	currentSpec, err := s.store.Spec.GetByKey(databaseID).Exec(ctx)
+	if err != nil {
+		if errors.Is(err, storage.ErrNotFound) {
+			return nil, "", ErrDatabaseNotFound
+		}
+		return nil, "", fmt.Errorf("failed to get database spec: %w", err)
+	}
+	currentDB, err := s.store.Database.GetByKey(databaseID).Exec(ctx)
+	if err != nil {
+		if errors.Is(err, storage.ErrNotFound) {
+			return nil, "", ErrDatabaseNotFound
+		}
+		return nil, "", fmt.Errorf("failed to get database: %w", err)
+	}
+	if !DatabaseStateModifiable(currentDB.State) {
+		return nil, "", ErrDatabaseNotModifiable
+	}
+	prevState := currentDB.State
+
+	db, err := s.applySpecUpdate(ctx, currentSpec, currentDB, currentSpec.Spec, DatabaseStateModifying)
+	if err != nil {
+		return nil, "", err
+	}
+	return db, prevState, nil
+}
+
 func (s *Service) DeleteDatabase(ctx context.Context, databaseID string) error {
 	specs, err := s.store.InstanceSpec.
 		GetByDatabaseID(databaseID).

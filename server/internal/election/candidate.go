@@ -19,7 +19,8 @@ type ClaimHandler func(ctx context.Context)
 
 // Candidate participates in a single named election. Once elected, candidate
 // maintains leadership until its Stop method is called or until it fails to
-// renew its leadership claim.
+// renew its leadership claim. If a renewal fails, it stops acting as leader
+// until a later renewal succeeds.
 type Candidate struct {
 	mu           sync.Mutex
 	running      bool
@@ -34,6 +35,11 @@ type Candidate struct {
 	done         chan struct{}
 	errCh        chan error
 	onClaim      []ClaimHandler
+
+	// holdsClaim records whether this candidate holds the claim, which can
+	// be true while isLeader is false after a failed renewal. It's guarded
+	// by mu.
+	holdsClaim bool
 }
 
 // NewCandidate creates a new Candidate instance to participate in the specified
@@ -95,9 +101,7 @@ func (c *Candidate) Start(ctx context.Context) error {
 			case <-done:
 				return
 			case <-ticker.C:
-				if err := c.lockAndCheckClaim(ctx); err != nil {
-					c.errCh <- err
-				}
+				c.lockAndCheckClaim(ctx)
 			}
 		}
 	}()
@@ -139,8 +143,9 @@ func (c *Candidate) Stop(ctx context.Context) error {
 	return c.release(ctx)
 }
 
-// Error returns a channel that receives errors encountered during election
-// operations such as claim attempts, renewals, or watch failures.
+// Error returns a channel that receives errors from the election's watch.
+// Failed claim attempts and renewals aren't sent here: they're logged and
+// retried.
 func (c *Candidate) Error() <-chan error {
 	return c.errCh
 }
@@ -152,11 +157,24 @@ func (c *Candidate) AddHandlers(handlers ...ClaimHandler) {
 	c.onClaim = append(c.onClaim, handlers...)
 }
 
-func (c *Candidate) lockAndCheckClaim(ctx context.Context) error {
+// lockAndCheckClaim renews this candidate's claim, or attempts to claim
+// leadership if no one holds it. A failure is logged and retried on the next
+// tick rather than returned, because it's usually transient, e.g. while etcd
+// elects a new leader. Until a check succeeds, this candidate doesn't act as
+// leader, because its claim could expire before it's renewed.
+func (c *Candidate) lockAndCheckClaim(ctx context.Context) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	return c.checkClaim(ctx)
+	err := c.checkClaim(ctx)
+	if err == nil || ctx.Err() != nil {
+		return
+	}
+	if c.isLeader.Swap(false) {
+		c.logger.Warn().Err(err).Msg("failed to renew leadership claim, stepping down until it's renewed")
+	} else {
+		c.logger.Warn().Err(err).Msg("failed to check leadership claim, will retry")
+	}
 }
 
 func (c *Candidate) checkClaim(ctx context.Context) error {
@@ -165,13 +183,15 @@ func (c *Candidate) checkClaim(ctx context.Context) error {
 		curr, err := c.store.GetByKey(c.electionName).Exec(ctx)
 		switch {
 		case errors.Is(err, storage.ErrNotFound):
+			c.holdsClaim = false
 			return c.attemptClaim(ctx)
 		case err != nil:
 			return fmt.Errorf("failed to check for existing leader: %w", err)
 		}
 
-		c.isLeader.Store(curr.LeaderID == c.candidateID)
 		if curr.LeaderID != c.candidateID {
+			c.isLeader.Store(false)
+			c.holdsClaim = false
 			return nil
 		}
 
@@ -188,6 +208,11 @@ func (c *Candidate) checkClaim(ctx context.Context) error {
 			return fmt.Errorf("failed to refresh claim: %w", err)
 		}
 
+		// This candidate only acts as leader once its claim is renewed,
+		// because the claim could have expired if it stepped down after a
+		// failed renewal.
+		c.isLeader.Store(true)
+		c.holdsClaim = true
 		return nil
 	}
 	return fmt.Errorf("failed to refresh claim after %d retries", maxRetries)
@@ -207,6 +232,7 @@ func (c *Candidate) attemptClaim(ctx context.Context) error {
 	switch {
 	case err == nil:
 		c.isLeader.Store(true)
+		c.holdsClaim = true
 		c.logger.Debug().Msg("successfully claimed leadership")
 		for _, handler := range c.onClaim {
 			go handler(ctx)
@@ -215,6 +241,7 @@ func (c *Candidate) attemptClaim(ctx context.Context) error {
 		return fmt.Errorf("failed to claim leadership: %w", err)
 	default:
 		c.isLeader.Store(false)
+		c.holdsClaim = false
 	}
 
 	return nil
@@ -229,9 +256,7 @@ func (c *Candidate) watch(ctx context.Context, done chan struct{}) error {
 			// The delete event will fire simultaneously with the ticker in some
 			// types of outages, so the claim might have already been created
 			// when this handler runs, even though its for a 'delete' event.
-			if err := c.lockAndCheckClaim(ctx); err != nil {
-				return err
-			}
+			c.lockAndCheckClaim(ctx)
 		case storage.EventTypeError:
 			c.logger.Warn().Err(evt.Err).Msg("encountered a watch error")
 		case storage.EventTypeUnknown:
@@ -262,7 +287,9 @@ func (c *Candidate) release(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, c.ttl)
 	defer cancel()
 
-	if !c.isLeader.Load() {
+	// A candidate that stepped down after a failed renewal can still hold
+	// the claim, so this checks holdsClaim rather than isLeader.
+	if !c.holdsClaim {
 		return nil
 	}
 
@@ -272,6 +299,7 @@ func (c *Candidate) release(ctx context.Context) error {
 		// Happens when the claim has expired since the last time we checked it
 		// and no one else has claimed it.
 		c.isLeader.Store(false)
+		c.holdsClaim = false
 		return nil
 	case err != nil:
 		return fmt.Errorf("failed to fetch current leader: %w", err)
@@ -279,6 +307,7 @@ func (c *Candidate) release(ctx context.Context) error {
 		// Happens when the claim has expired since the last time we checked it
 		// and someone else has claimed it.
 		c.isLeader.Store(false)
+		c.holdsClaim = false
 		return nil
 	}
 
@@ -288,11 +317,13 @@ func (c *Candidate) release(ctx context.Context) error {
 		// Happens when the claim has expired after the above check and someone
 		// else has claimed it.
 		c.isLeader.Store(false)
+		c.holdsClaim = false
 		return nil
 	case err != nil:
 		return fmt.Errorf("failed to release leadership claim: %w", err)
 	}
 
 	c.isLeader.Store(false)
+	c.holdsClaim = false
 	return nil
 }

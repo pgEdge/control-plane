@@ -76,7 +76,7 @@ func (s *PreInitHandlers) InitCluster(ctx context.Context, req *api.InitClusterR
 		return nil, apiErr(err)
 	}
 
-	token, err := s.etcd.JoinToken()
+	token, err := s.etcd.JoinToken(ctx)
 	if err != nil {
 		return nil, apiErr(err)
 	}
@@ -258,6 +258,10 @@ func (s *PreInitHandlers) ApplyUpgrade(ctx context.Context, req *api.ApplyUpgrad
 }
 
 func (s *PreInitHandlers) CancelDatabaseTask(ctx context.Context, req *api.CancelDatabaseTaskPayload) (*api.Task, error) {
+	return nil, ErrUninitialized
+}
+
+func (s *PreInitHandlers) RotateCa(ctx context.Context) (*api.RotateCAResponse, error) {
 	return nil, ErrUninitialized
 }
 

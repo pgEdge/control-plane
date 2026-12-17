@@ -23,7 +23,7 @@ import (
 //	command (subcommand1|subcommand2|...)
 func UsageCommands() []string {
 	return []string{
-		"control-plane (init-cluster|join-cluster|get-join-token|get-join-options|get-cluster|list-cluster-tasks|get-cluster-task|get-cluster-task-log|list-hosts|get-host|remove-host|list-databases|create-database|get-database|update-database|apply-upgrade|delete-database|backup-database-node|switchover-database-node|failover-database-node|list-database-tasks|get-database-task|get-database-task-log|list-host-tasks|get-host-task|get-host-task-log|list-tasks|restore-database|get-version|restart-instance|stop-instance|start-instance|cancel-database-task)",
+		"control-plane (init-cluster|join-cluster|get-join-token|get-join-options|get-cluster|rotate-ca|list-cluster-tasks|get-cluster-task|get-cluster-task-log|list-hosts|get-host|remove-host|list-databases|create-database|get-database|update-database|apply-upgrade|delete-database|backup-database-node|switchover-database-node|failover-database-node|list-database-tasks|get-database-task|get-database-task-log|list-host-tasks|get-host-task|get-host-task-log|list-tasks|restore-database|get-version|restart-instance|stop-instance|start-instance|cancel-database-task)",
 	}
 }
 
@@ -57,6 +57,8 @@ func ParseEndpoint(
 		controlPlaneGetJoinOptionsBodyFlag = controlPlaneGetJoinOptionsFlags.String("body", "REQUIRED", "")
 
 		controlPlaneGetClusterFlags = flag.NewFlagSet("get-cluster", flag.ExitOnError)
+
+		controlPlaneRotateCaFlags = flag.NewFlagSet("rotate-ca", flag.ExitOnError)
 
 		controlPlaneListClusterTasksFlags           = flag.NewFlagSet("list-cluster-tasks", flag.ExitOnError)
 		controlPlaneListClusterTasksAfterTaskIDFlag = controlPlaneListClusterTasksFlags.String("after-task-id", "", "")
@@ -191,6 +193,7 @@ func ParseEndpoint(
 	controlPlaneGetJoinTokenFlags.Usage = controlPlaneGetJoinTokenUsage
 	controlPlaneGetJoinOptionsFlags.Usage = controlPlaneGetJoinOptionsUsage
 	controlPlaneGetClusterFlags.Usage = controlPlaneGetClusterUsage
+	controlPlaneRotateCaFlags.Usage = controlPlaneRotateCaUsage
 	controlPlaneListClusterTasksFlags.Usage = controlPlaneListClusterTasksUsage
 	controlPlaneGetClusterTaskFlags.Usage = controlPlaneGetClusterTaskUsage
 	controlPlaneGetClusterTaskLogFlags.Usage = controlPlaneGetClusterTaskLogUsage
@@ -268,6 +271,9 @@ func ParseEndpoint(
 
 			case "get-cluster":
 				epf = controlPlaneGetClusterFlags
+
+			case "rotate-ca":
+				epf = controlPlaneRotateCaFlags
 
 			case "list-cluster-tasks":
 				epf = controlPlaneListClusterTasksFlags
@@ -391,6 +397,8 @@ func ParseEndpoint(
 				data, err = controlplanec.BuildGetJoinOptionsPayload(*controlPlaneGetJoinOptionsBodyFlag)
 			case "get-cluster":
 				endpoint = c.GetCluster()
+			case "rotate-ca":
+				endpoint = c.RotateCa()
 			case "list-cluster-tasks":
 				endpoint = c.ListClusterTasks()
 				data, err = controlplanec.BuildListClusterTasksPayload(*controlPlaneListClusterTasksAfterTaskIDFlag, *controlPlaneListClusterTasksLimitFlag, *controlPlaneListClusterTasksSortOrderFlag)
@@ -494,6 +502,7 @@ func controlPlaneUsage() {
 	fmt.Fprintln(os.Stderr, `    get-join-token: Gets the join token for this cluster.`)
 	fmt.Fprintln(os.Stderr, `    get-join-options: Internal endpoint for other cluster members seeking to join this cluster.`)
 	fmt.Fprintln(os.Stderr, `    get-cluster: Returns information about the cluster.`)
+	fmt.Fprintln(os.Stderr, `    rotate-ca: Replaces the cluster's internal certificate authority and reissues every certificate it signed. Each Control Plane server restarts twice, one at a time, and each database is updated three times. Every host must be reachable and upgraded to a version that supports rotation.`)
 	fmt.Fprintln(os.Stderr, `    list-cluster-tasks: Lists all tasks for the cluster.`)
 	fmt.Fprintln(os.Stderr, `    get-cluster-task: Returns information about a particular task for the cluster.`)
 	fmt.Fprintln(os.Stderr, `    get-cluster-task-log: Returns the log of a particular task for the cluster.`)
@@ -610,6 +619,22 @@ func controlPlaneGetClusterUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "control-plane get-cluster")
+}
+
+func controlPlaneRotateCaUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] control-plane rotate-ca", os.Args[0])
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Replaces the cluster's internal certificate authority and reissues every certificate it signed. Each Control Plane server restarts twice, one at a time, and each database is updated three times. Every host must be reachable and upgraded to a version that supports rotation.`)
+
+	// Flags list
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "control-plane rotate-ca")
 }
 
 func controlPlaneListClusterTasksUsage() {

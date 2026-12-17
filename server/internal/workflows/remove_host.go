@@ -93,7 +93,7 @@ func (w *Workflows) RemoveHost(ctx workflow.Context, input *RemoveHostInput) (*R
 	}
 
 	if len(input.UpdateDatabaseInputs) > 0 {
-		err := w.removeHostFromDatabases(ctx, logger, logTaskEvent, input.UpdateDatabaseInputs)
+		err := w.updateDatabases(ctx, logger, logTaskEvent, input.UpdateDatabaseInputs)
 		if err != nil {
 			return nil, handleError(err)
 		}
@@ -162,7 +162,9 @@ func (w *Workflows) failDatabaseUpdates(ctx workflow.Context, logger *slog.Logge
 	}
 }
 
-func (w *Workflows) removeHostFromDatabases(ctx workflow.Context, logger *slog.Logger, logTaskEvent func(task.LogEntry), inputs []*UpdateDatabaseInput) error {
+// updateDatabases runs an UpdateDatabase sub-workflow for each input and waits
+// for all of them to finish.
+func (w *Workflows) updateDatabases(ctx workflow.Context, logger *slog.Logger, logTaskEvent func(task.LogEntry), inputs []*UpdateDatabaseInput) error {
 	logger.Info("starting database update workflows", "count", len(inputs))
 
 	futures := make([]workflow.Future[*UpdateDatabaseOutput], len(inputs))

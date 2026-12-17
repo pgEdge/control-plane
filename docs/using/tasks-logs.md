@@ -160,9 +160,10 @@ The same pagination options (`after_entry_id` and `limit`) are supported:
 
 ## Cluster Tasks
 
-Operations that affect the whole cluster produce tasks scoped to the cluster.
-The cluster task endpoints support the same pagination and sorting options as
-the host task endpoints:
+Operations that affect the whole cluster, such as
+[rotating the certificate authority](rotate-ca.md), produce tasks scoped to the
+cluster. The cluster task endpoints support the same pagination and sorting
+options as the host task endpoints:
 
 === "curl"
 

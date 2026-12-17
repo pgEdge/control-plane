@@ -496,3 +496,36 @@ func (s *Service) RemoveHost(ctx context.Context, hostID string, dbs ...*databas
 		DatabaseTasks: databaseTasks,
 	}, nil
 }
+
+// RotateCA starts a workflow that replaces the cluster's CA. It returns
+// ErrDuplicateWorkflow if a rotation is already running.
+func (s *Service) RotateCA(ctx context.Context, clusterID string) (*task.Task, error) {
+	t, err := s.taskSvc.CreateTask(ctx, task.Options{
+		Scope:     task.ScopeCluster,
+		ClusterID: clusterID,
+		Type:      task.TypeRotateCA,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to create rotate CA task: %w", err)
+	}
+
+	opts := client.WorkflowInstanceOptions{
+		Queue:      utils.HostQueue(s.cfg.HostID),
+		InstanceID: RotateCAWorkflowInstanceID,
+	}
+	instance, err := s.client.CreateWorkflowInstance(ctx, opts, s.workflows.RotateCA, &RotateCAInput{
+		ClusterID: clusterID,
+		TaskID:    t.TaskID,
+	})
+	if err != nil {
+		s.abortTasks(ctx, t)
+		return nil, s.translateCreateErr(err)
+	}
+	t.WorkflowExecutionID = instance.ExecutionID
+	t.WorkflowInstanceID = instance.InstanceID
+	if err := s.taskSvc.UpdateTask(ctx, t); err != nil {
+		return nil, fmt.Errorf("failed to update rotate CA task: %w", err)
+	}
+
+	return t, nil
+}

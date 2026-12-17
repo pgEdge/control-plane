@@ -20,6 +20,7 @@ type Endpoints struct {
 	GetJoinToken           goa.Endpoint
 	GetJoinOptions         goa.Endpoint
 	GetCluster             goa.Endpoint
+	RotateCa               goa.Endpoint
 	ListClusterTasks       goa.Endpoint
 	GetClusterTask         goa.Endpoint
 	GetClusterTaskLog      goa.Endpoint
@@ -58,6 +59,7 @@ func NewEndpoints(s Service) *Endpoints {
 		GetJoinToken:           NewGetJoinTokenEndpoint(s),
 		GetJoinOptions:         NewGetJoinOptionsEndpoint(s),
 		GetCluster:             NewGetClusterEndpoint(s),
+		RotateCa:               NewRotateCaEndpoint(s),
 		ListClusterTasks:       NewListClusterTasksEndpoint(s),
 		GetClusterTask:         NewGetClusterTaskEndpoint(s),
 		GetClusterTaskLog:      NewGetClusterTaskLogEndpoint(s),
@@ -97,6 +99,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetJoinToken = m(e.GetJoinToken)
 	e.GetJoinOptions = m(e.GetJoinOptions)
 	e.GetCluster = m(e.GetCluster)
+	e.RotateCa = m(e.RotateCa)
 	e.ListClusterTasks = m(e.ListClusterTasks)
 	e.GetClusterTask = m(e.GetClusterTask)
 	e.GetClusterTaskLog = m(e.GetClusterTaskLog)
@@ -167,6 +170,14 @@ func NewGetJoinOptionsEndpoint(s Service) goa.Endpoint {
 func NewGetClusterEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		return s.GetCluster(ctx)
+	}
+}
+
+// NewRotateCaEndpoint returns an endpoint function that calls the method
+// "rotate-ca" of service "control-plane".
+func NewRotateCaEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		return s.RotateCa(ctx)
 	}
 }
 

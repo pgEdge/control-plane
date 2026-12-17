@@ -152,6 +152,13 @@ type GetClusterResponseBody struct {
 	Hosts []*HostResponseBody `json:"hosts"`
 }
 
+// RotateCaResponseBody is the type of the "control-plane" service "rotate-ca"
+// endpoint HTTP response body.
+type RotateCaResponseBody struct {
+	// Task representing the CA rotation
+	Task *TaskResponseBody `json:"task"`
+}
+
 // ListClusterTasksResponseBody is the type of the "control-plane" service
 // "list-cluster-tasks" endpoint HTTP response body.
 type ListClusterTasksResponseBody struct {
@@ -244,6 +251,9 @@ type GetHostResponseBody struct {
 	SupportedPgedgeVersions []*PgEdgeVersionResponseBody `json:"supported_pgedge_versions,omitempty"`
 	// The etcd mode for this host.
 	EtcdMode *string `json:"etcd_mode,omitempty"`
+	// The version of the Control Plane server running on this host. Empty for
+	// hosts running versions that didn't report it.
+	ControlPlaneVersion *string `json:"control_plane_version,omitempty"`
 }
 
 // RemoveHostResponseBody is the type of the "control-plane" service
@@ -580,6 +590,16 @@ type JoinClusterHostAlreadyInClusterResponseBody struct {
 	Message string `json:"message"`
 }
 
+// JoinClusterOperationAlreadyInProgressResponseBody is the type of the
+// "control-plane" service "join-cluster" endpoint HTTP response body for the
+// "operation_already_in_progress" error.
+type JoinClusterOperationAlreadyInProgressResponseBody struct {
+	// The name of the error.
+	Name string `json:"name"`
+	// The error message.
+	Message string `json:"message"`
+}
+
 // JoinClusterInvalidJoinTokenResponseBody is the type of the "control-plane"
 // service "join-cluster" endpoint HTTP response body for the
 // "invalid_join_token" error.
@@ -640,6 +660,16 @@ type GetJoinOptionsClusterNotInitializedResponseBody struct {
 	Message string `json:"message"`
 }
 
+// GetJoinOptionsOperationAlreadyInProgressResponseBody is the type of the
+// "control-plane" service "get-join-options" endpoint HTTP response body for
+// the "operation_already_in_progress" error.
+type GetJoinOptionsOperationAlreadyInProgressResponseBody struct {
+	// The name of the error.
+	Name string `json:"name"`
+	// The error message.
+	Message string `json:"message"`
+}
+
 // GetJoinOptionsInvalidJoinTokenResponseBody is the type of the
 // "control-plane" service "get-join-options" endpoint HTTP response body for
 // the "invalid_join_token" error.
@@ -683,6 +713,65 @@ type GetClusterClusterNotInitializedResponseBody struct {
 // GetClusterServerErrorResponseBody is the type of the "control-plane" service
 // "get-cluster" endpoint HTTP response body for the "server_error" error.
 type GetClusterServerErrorResponseBody struct {
+	// The name of the error.
+	Name string `json:"name"`
+	// The error message.
+	Message string `json:"message"`
+}
+
+// RotateCaClusterNotInitializedResponseBody is the type of the "control-plane"
+// service "rotate-ca" endpoint HTTP response body for the
+// "cluster_not_initialized" error.
+type RotateCaClusterNotInitializedResponseBody struct {
+	// The name of the error.
+	Name string `json:"name"`
+	// The error message.
+	Message string `json:"message"`
+}
+
+// RotateCaDatabaseNotModifiableResponseBody is the type of the "control-plane"
+// service "rotate-ca" endpoint HTTP response body for the
+// "database_not_modifiable" error.
+type RotateCaDatabaseNotModifiableResponseBody struct {
+	// The name of the error.
+	Name string `json:"name"`
+	// The error message.
+	Message string `json:"message"`
+}
+
+// RotateCaHostUnreachableResponseBody is the type of the "control-plane"
+// service "rotate-ca" endpoint HTTP response body for the "host_unreachable"
+// error.
+type RotateCaHostUnreachableResponseBody struct {
+	// The name of the error.
+	Name string `json:"name"`
+	// The error message.
+	Message string `json:"message"`
+}
+
+// RotateCaOperationAlreadyInProgressResponseBody is the type of the
+// "control-plane" service "rotate-ca" endpoint HTTP response body for the
+// "operation_already_in_progress" error.
+type RotateCaOperationAlreadyInProgressResponseBody struct {
+	// The name of the error.
+	Name string `json:"name"`
+	// The error message.
+	Message string `json:"message"`
+}
+
+// RotateCaPartiallyUpgradedResponseBody is the type of the "control-plane"
+// service "rotate-ca" endpoint HTTP response body for the "partially_upgraded"
+// error.
+type RotateCaPartiallyUpgradedResponseBody struct {
+	// The name of the error.
+	Name string `json:"name"`
+	// The error message.
+	Message string `json:"message"`
+}
+
+// RotateCaServerErrorResponseBody is the type of the "control-plane" service
+// "rotate-ca" endpoint HTTP response body for the "server_error" error.
+type RotateCaServerErrorResponseBody struct {
 	// The name of the error.
 	Name string `json:"name"`
 	// The error message.
@@ -1906,6 +1995,9 @@ type HostResponseBody struct {
 	SupportedPgedgeVersions []*PgEdgeVersionResponseBody `json:"supported_pgedge_versions,omitempty"`
 	// The etcd mode for this host.
 	EtcdMode *string `json:"etcd_mode,omitempty"`
+	// The version of the Control Plane server running on this host. Empty for
+	// hosts running versions that didn't report it.
+	ControlPlaneVersion *string `json:"control_plane_version,omitempty"`
 }
 
 // HostCohortResponseBody is used to define fields on response body types.
@@ -3443,6 +3535,16 @@ func NewGetClusterResponseBody(res *controlplane.Cluster) *GetClusterResponseBod
 	return body
 }
 
+// NewRotateCaResponseBody builds the HTTP response body from the result of the
+// "rotate-ca" endpoint of the "control-plane" service.
+func NewRotateCaResponseBody(res *controlplane.RotateCAResponse) *RotateCaResponseBody {
+	body := &RotateCaResponseBody{}
+	if res.Task != nil {
+		body.Task = marshalControlplaneTaskToTaskResponseBody(res.Task)
+	}
+	return body
+}
+
 // NewListClusterTasksResponseBody builds the HTTP response body from the
 // result of the "list-cluster-tasks" endpoint of the "control-plane" service.
 func NewListClusterTasksResponseBody(res *controlplane.ListClusterTasksResponse) *ListClusterTasksResponseBody {
@@ -3532,12 +3634,13 @@ func NewListHostsResponseBody(res *controlplane.ListHostsResponse) *ListHostsRes
 // "get-host" endpoint of the "control-plane" service.
 func NewGetHostResponseBody(res *controlplane.Host) *GetHostResponseBody {
 	body := &GetHostResponseBody{
-		ID:           string(res.ID),
-		Orchestrator: res.Orchestrator,
-		DataDir:      res.DataDir,
-		Cpus:         res.Cpus,
-		Memory:       res.Memory,
-		EtcdMode:     res.EtcdMode,
+		ID:                  string(res.ID),
+		Orchestrator:        res.Orchestrator,
+		DataDir:             res.DataDir,
+		Cpus:                res.Cpus,
+		Memory:              res.Memory,
+		EtcdMode:            res.EtcdMode,
+		ControlPlaneVersion: res.ControlPlaneVersion,
 	}
 	if res.Cohort != nil {
 		body.Cohort = marshalControlplaneHostCohortToHostCohortResponseBody(res.Cohort)
@@ -4031,6 +4134,17 @@ func NewJoinClusterHostAlreadyInClusterResponseBody(res *controlplane.APIError) 
 	return body
 }
 
+// NewJoinClusterOperationAlreadyInProgressResponseBody builds the HTTP
+// response body from the result of the "join-cluster" endpoint of the
+// "control-plane" service.
+func NewJoinClusterOperationAlreadyInProgressResponseBody(res *controlplane.APIError) *JoinClusterOperationAlreadyInProgressResponseBody {
+	body := &JoinClusterOperationAlreadyInProgressResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewJoinClusterInvalidJoinTokenResponseBody builds the HTTP response body
 // from the result of the "join-cluster" endpoint of the "control-plane"
 // service.
@@ -4094,6 +4208,17 @@ func NewGetJoinOptionsClusterNotInitializedResponseBody(res *controlplane.APIErr
 	return body
 }
 
+// NewGetJoinOptionsOperationAlreadyInProgressResponseBody builds the HTTP
+// response body from the result of the "get-join-options" endpoint of the
+// "control-plane" service.
+func NewGetJoinOptionsOperationAlreadyInProgressResponseBody(res *controlplane.APIError) *GetJoinOptionsOperationAlreadyInProgressResponseBody {
+	body := &GetJoinOptionsOperationAlreadyInProgressResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewGetJoinOptionsInvalidJoinTokenResponseBody builds the HTTP response body
 // from the result of the "get-join-options" endpoint of the "control-plane"
 // service.
@@ -4139,6 +4264,67 @@ func NewGetClusterClusterNotInitializedResponseBody(res *controlplane.APIError) 
 // result of the "get-cluster" endpoint of the "control-plane" service.
 func NewGetClusterServerErrorResponseBody(res *controlplane.APIError) *GetClusterServerErrorResponseBody {
 	body := &GetClusterServerErrorResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewRotateCaClusterNotInitializedResponseBody builds the HTTP response body
+// from the result of the "rotate-ca" endpoint of the "control-plane" service.
+func NewRotateCaClusterNotInitializedResponseBody(res *controlplane.APIError) *RotateCaClusterNotInitializedResponseBody {
+	body := &RotateCaClusterNotInitializedResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewRotateCaDatabaseNotModifiableResponseBody builds the HTTP response body
+// from the result of the "rotate-ca" endpoint of the "control-plane" service.
+func NewRotateCaDatabaseNotModifiableResponseBody(res *controlplane.APIError) *RotateCaDatabaseNotModifiableResponseBody {
+	body := &RotateCaDatabaseNotModifiableResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewRotateCaHostUnreachableResponseBody builds the HTTP response body from
+// the result of the "rotate-ca" endpoint of the "control-plane" service.
+func NewRotateCaHostUnreachableResponseBody(res *controlplane.APIError) *RotateCaHostUnreachableResponseBody {
+	body := &RotateCaHostUnreachableResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewRotateCaOperationAlreadyInProgressResponseBody builds the HTTP response
+// body from the result of the "rotate-ca" endpoint of the "control-plane"
+// service.
+func NewRotateCaOperationAlreadyInProgressResponseBody(res *controlplane.APIError) *RotateCaOperationAlreadyInProgressResponseBody {
+	body := &RotateCaOperationAlreadyInProgressResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewRotateCaPartiallyUpgradedResponseBody builds the HTTP response body from
+// the result of the "rotate-ca" endpoint of the "control-plane" service.
+func NewRotateCaPartiallyUpgradedResponseBody(res *controlplane.APIError) *RotateCaPartiallyUpgradedResponseBody {
+	body := &RotateCaPartiallyUpgradedResponseBody{
+		Name:    res.Name,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewRotateCaServerErrorResponseBody builds the HTTP response body from the
+// result of the "rotate-ca" endpoint of the "control-plane" service.
+func NewRotateCaServerErrorResponseBody(res *controlplane.APIError) *RotateCaServerErrorResponseBody {
+	body := &RotateCaServerErrorResponseBody{
 		Name:    res.Name,
 		Message: res.Message,
 	}
