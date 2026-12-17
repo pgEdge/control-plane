@@ -2,8 +2,6 @@ package certificates
 
 import (
 	"context"
-	"crypto/ecdsa"
-	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
@@ -15,8 +13,8 @@ import (
 	"github.com/pgEdge/control-plane/server/internal/storage"
 )
 
-// TODO: this should be configurable (and much, much shorter) once we've
-// implemented rotation.
+// TODO: shorten this once CA rotation is implemented. In practice, leaf
+// certificates are capped at the CA's expiry.
 var (
 	certificateDuration = time.Until(time.Now().AddDate(20, 0, 0))
 )
@@ -195,7 +193,7 @@ func (s *Service) getPrincipal(ctx context.Context, id string, template *x509.Ce
 		return nil, fmt.Errorf("failed to fetch principal: %w", err)
 	}
 	// principal does not exist, create a new one
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	key, err := generateKey()
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate key pair for new principal: %w", err)
 	}

@@ -1,0 +1,3 @@
+kind: Security
+body: New clusters now use a P-384 internal certificate authority that signs with ECDSA-SHA384 and is valid for 3 years, and all newly issued internal certificates use P-384 keys.
+time: 2026-12-14T12:00:00.000000+00:00
