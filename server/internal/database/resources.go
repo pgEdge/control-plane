@@ -18,4 +18,5 @@ func RegisterResourceTypes(registry *resource.Registry) {
 	resource.RegisterResourceType[*PostgresDatabaseResource](registry, ResourceTypePostgresDatabase)
 	resource.RegisterResourceType[*DumpRolesResource](registry, ResourceTypeDumpRoles)
 	resource.RegisterResourceType[*RolesSourceResource](registry, ResourceTypeRolesSource)
+	resource.RegisterResourceType[*PendingRestoreResource](registry, ResourceTypePendingRestore)
 }

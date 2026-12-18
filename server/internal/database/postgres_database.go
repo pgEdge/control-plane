@@ -135,7 +135,7 @@ func (p *PostgresDatabaseResource) Create(ctx context.Context, rc *resource.Cont
 		return fmt.Errorf("failed to get node dsn: %w", err)
 	}
 
-	if p.isFirstTimeSetup(rc) && p.HasRestoreConfig {
+	if p.restorePending(rc) {
 		if err := p.postRestore(ctx, rc, primary, dsn); err != nil {
 			return err
 		}
@@ -186,19 +186,26 @@ func (p *PostgresDatabaseResource) postRestore(ctx context.Context, rc *resource
 		return fmt.Errorf("failed to check if spock is enabled: %w", err)
 	}
 
+	var sets []postgres.ReplicationSet
+	var tabs []postgres.ReplicationSetTable
 	if enabled {
-		sets, err := postgres.GetReplicationSets().Structs(ctx, conn)
+		sets, err = postgres.GetReplicationSets().Structs(ctx, conn)
 		if err != nil {
 			return fmt.Errorf("failed to query replication sets: %w", err)
 		}
-		tabs, err := postgres.GetReplicationSetTables().Structs(ctx, conn)
+		tabs, err = postgres.GetReplicationSetTables().Structs(ctx, conn)
 		if err != nil {
 			return fmt.Errorf("failed to query replication set tables: %w", err)
 		}
-		err = postgres.DropSpockAndCleanupSlots(p.DatabaseName).Exec(ctx, conn)
-		if err != nil {
-			return fmt.Errorf("failed to drop spock: %w", err)
-		}
+	}
+	// This also runs when Spock isn't enabled, because an earlier attempt can
+	// fail after dropping Spock but before dropping the slots and origins.
+	err = postgres.DropSpockAndCleanupSlots(p.DatabaseName).Exec(ctx, conn)
+	if err != nil {
+		return fmt.Errorf("failed to drop spock: %w", err)
+	}
+
+	if enabled {
 		// The tables are added to the restored replication sets below.
 		err = postgres.InitializeSpockNode(p.NodeName, dsn, false).Exec(ctx, conn)
 		if err != nil {
@@ -341,13 +348,17 @@ func (p *PostgresDatabaseResource) updateOwner(ctx context.Context, rc *resource
 	return nil
 }
 
-func (p *PostgresDatabaseResource) isFirstTimeSetup(rc *resource.Context) bool {
-	// This database will already exist in the state if it's been successfully
-	// created before. It's important that we use State.Get here rather than
-	// FromContext/FromState so that we can ignore the NeedsRecreate flag on the
-	// resource data.
-	_, ok := rc.State.Get(p.Identifier())
-	return !ok
+// restorePending reports whether postRestore needs to run. It runs when the
+// database is first created from a restore, and again if that failed, since a
+// failed attempt can leave the Spock catalog that was copied with the data.
+func (p *PostgresDatabaseResource) restorePending(rc *resource.Context) bool {
+	if !p.HasRestoreConfig {
+		return false
+	}
+	// State.Get rather than FromContext, because a failed attempt is in the
+	// state with NeedsRecreate set.
+	data, ok := rc.State.Get(p.Identifier())
+	return !ok || (data.NeedsRecreate && data.Error != "")
 }
 
 func (p *PostgresDatabaseResource) validateIsPrimary(ctx context.Context, primary *InstanceResource, conn *pgx.Conn) error {
