@@ -5,6 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/pgEdge/control-plane/server/internal/postgres"
 	"github.com/pgEdge/control-plane/server/internal/resource"
 )
 
@@ -39,4 +40,36 @@ func TestPostgresDatabaseRestorePending(t *testing.T) {
 			require.Equal(t, tc.expected, p.restorePending(tc.rc))
 		})
 	}
+}
+
+func TestPostgresDatabaseSavedRestoreSnapshot(t *testing.T) {
+	desired := &PostgresDatabaseResource{NodeName: "n1", DatabaseName: "app", HasRestoreConfig: true}
+	snapshot := &RestoreSnapshot{
+		Sets:   []postgres.ReplicationSet{{SetID: 1, SetName: "default", RepInsert: true}},
+		Tables: []postgres.ReplicationSetTable{{SetID: 1, SetRelOID: 16384, SetAttList: []string{"id"}}},
+	}
+
+	// The first attempt has nothing saved.
+	rc := &resource.Context{State: resource.NewState()}
+	saved, err := desired.savedRestoreSnapshot(rc)
+	require.NoError(t, err)
+	require.Nil(t, saved)
+
+	// A failed attempt is stored with its snapshot, and the retry gets it back.
+	failed := *desired
+	failed.RestoreSnapshot = snapshot
+	data, err := resource.ToResourceData(&failed)
+	require.NoError(t, err)
+	data.NeedsRecreate = true
+	data.Error = "failed to create resource"
+	rc.State.Add(data)
+	saved, err = desired.savedRestoreSnapshot(rc)
+	require.NoError(t, err)
+	require.Equal(t, snapshot, saved)
+
+	// Without a snapshot, the attributes are unchanged, so existing resources
+	// don't get a diff.
+	data, err = resource.ToResourceData(desired)
+	require.NoError(t, err)
+	require.NotContains(t, string(data.Attributes), "restore_snapshot")
 }
