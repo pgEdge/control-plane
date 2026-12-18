@@ -3,6 +3,7 @@ package database
 import (
 	"testing"
 
+	"github.com/samber/do"
 	"github.com/stretchr/testify/require"
 
 	"github.com/pgEdge/control-plane/server/internal/postgres"
@@ -72,4 +73,34 @@ func TestPostgresDatabaseSavedRestoreSnapshot(t *testing.T) {
 	data, err = resource.ToResourceData(desired)
 	require.NoError(t, err)
 	require.NotContains(t, string(data.Attributes), "restore_snapshot")
+}
+
+func TestPostgresDatabaseFailedRetryKeepsRestoreSnapshot(t *testing.T) {
+	desired := &PostgresDatabaseResource{NodeName: "n1", DatabaseName: "app", HasRestoreConfig: true}
+	snapshot := &RestoreSnapshot{
+		Sets: []postgres.ReplicationSet{{SetID: 1, SetName: "default", RepInsert: true}},
+	}
+
+	failed := *desired
+	failed.RestoreSnapshot = snapshot
+	stored, err := resource.ToResourceData(&failed)
+	require.NoError(t, err)
+	stored.NeedsRecreate = true
+	stored.Error = "failed to create resource"
+	state := resource.NewState()
+	state.Add(stored)
+	registry := resource.NewRegistry()
+	RegisterResourceTypes(registry)
+
+	// The retry fails on its first step, because the injector is empty.
+	data, err := resource.ToResourceData(desired)
+	require.NoError(t, err)
+	event := &resource.Event{Type: resource.EventTypeCreate, Resource: data}
+	rc := &resource.Context{State: state, Registry: registry, Injector: do.New()}
+	require.NoError(t, event.Apply(t.Context(), rc))
+	require.NotEmpty(t, event.Resource.Error)
+
+	retried, err := resource.ToResource[*PostgresDatabaseResource](event.Resource)
+	require.NoError(t, err)
+	require.Equal(t, snapshot, retried.RestoreSnapshot)
 }

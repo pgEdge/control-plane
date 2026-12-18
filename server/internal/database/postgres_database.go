@@ -128,6 +128,17 @@ func (p *PostgresDatabaseResource) refreshSpockNode(ctx context.Context, conn *p
 }
 
 func (p *PostgresDatabaseResource) Create(ctx context.Context, rc *resource.Context) error {
+	restorePending := p.restorePending(rc)
+	if restorePending {
+		// Loaded before anything below can fail, so that a failed attempt
+		// keeps the snapshot that an earlier attempt saved.
+		snapshot, err := p.savedRestoreSnapshot(rc)
+		if err != nil {
+			return err
+		}
+		p.RestoreSnapshot = snapshot
+	}
+
 	orch, err := do.Invoke[Orchestrator](rc.Injector)
 	if err != nil {
 		return err
@@ -146,7 +157,7 @@ func (p *PostgresDatabaseResource) Create(ctx context.Context, rc *resource.Cont
 		return fmt.Errorf("failed to get node dsn: %w", err)
 	}
 
-	if p.restorePending(rc) {
+	if restorePending {
 		if err := p.postRestore(ctx, rc, primary, dsn); err != nil {
 			return err
 		}
@@ -192,10 +203,7 @@ func (p *PostgresDatabaseResource) postRestore(ctx context.Context, rc *resource
 		return nil
 	}
 
-	snapshot, err := p.savedRestoreSnapshot(rc)
-	if err != nil {
-		return err
-	}
+	snapshot := p.RestoreSnapshot
 	if snapshot == nil {
 		snapshot, err = readRestoreSnapshot(ctx, conn)
 		if err != nil {
