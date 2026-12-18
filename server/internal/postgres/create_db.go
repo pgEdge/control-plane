@@ -61,7 +61,9 @@ func CreateDatabase(name string) ConditionalStatement {
 
 func TerminateOtherConnections(dbName string) Statement {
 	return Statement{
-		SQL: "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND datname = @name;",
+		// Waiting for the backends to exit means that they've released their
+		// replication slots and origins when this returns.
+		SQL: "SELECT pg_terminate_backend(pid, 10000) FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND datname = @name;",
 		Args: pgx.NamedArgs{
 			"name": dbName,
 		},

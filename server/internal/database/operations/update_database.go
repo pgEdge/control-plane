@@ -113,6 +113,9 @@ func partitionNodes(start *resource.State, nodes []*NodeResources) ([]*NodeResou
 	var adds []*NodeResources
 
 	for _, node := range nodes {
+		if err := resumePendingRestore(start, node); err != nil {
+			return nil, nil, err
+		}
 		ident := database.NodeResourceIdentifier(node.NodeName)
 		existing, err := resource.FromState[*database.NodeResource](start, ident)
 		switch {
@@ -127,6 +130,23 @@ func partitionNodes(start *resource.State, nodes []*NodeResources) ([]*NodeResou
 	}
 
 	return updates, adds, nil
+}
+
+// resumePendingRestore sets the restore config of a node whose restore didn't
+// finish, so that its database resource finishes the restore. The node's data
+// is already restored, so it isn't synced from another node either.
+func resumePendingRestore(start *resource.State, node *NodeResources) error {
+	data, ok := start.Get(database.PendingRestoreResourceIdentifier(node.NodeName))
+	if !ok || node.RestoreConfig != nil {
+		return nil
+	}
+	pending, err := resource.ToResource[*database.PendingRestoreResource](data)
+	if err != nil {
+		return fmt.Errorf("failed to read pending restore for node %s: %w", node.NodeName, err)
+	}
+	node.RestoreConfig = &database.RestoreConfig{SourceDatabaseName: pending.SourceDatabaseName}
+	node.SourceNode = ""
+	return nil
 }
 
 func updateFunc(options UpdateDatabaseOptions) (func(*resource.State, []*NodeResources) ([]*resource.State, error), error) {

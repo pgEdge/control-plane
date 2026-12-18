@@ -1,0 +1,3 @@
+kind: Fixed
+body: Fixed nodes keeping the Spock node identity of the restore's source node when a restore failed after copying the data. The next update then failed to create subscriptions. The next update or restore now finishes the interrupted restore on those nodes. Databases where this already happened need the restore run again. On systemd, the restored instance now also waits for the restore to finish before it starts.
+time: 2026-12-19T02:32:18.295803+05:00
