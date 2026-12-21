@@ -1,3 +1,3 @@
 kind: Added
-body: Added MCP server 1.2.0, which is now the default MCP version and includes several security fixes. Versions 1.0.0 and 1.1.0 remain available. The 1.2.0 image no longer includes `curl`, so the MCP service health check now falls back between `wget` and `curl`.
+body: Added support for pgEdge Postgres MCP Server 1.2.0, which includes several security fixes and is now the default MCP version. Versions 1.0.0 and 1.1.0 remain available.
 time: 2026-12-16T00:00:00.000000+00:00
