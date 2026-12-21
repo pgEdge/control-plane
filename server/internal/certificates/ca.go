@@ -26,6 +26,32 @@ func generateKey() (*ecdsa.PrivateKey, error) {
 	return ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 }
 
+// NeedsRotation reports whether a CA should be rotated: its key isn't P-384,
+// or less than half of its lifetime remains.
+func NeedsRotation(ca *x509.Certificate, now time.Time) bool {
+	key, ok := ca.PublicKey.(*ecdsa.PublicKey)
+	if !ok || key.Curve != elliptic.P384() {
+		return true
+	}
+	halfLife := ca.NotAfter.Sub(ca.NotBefore) / 2
+	return now.After(ca.NotBefore.Add(halfLife))
+}
+
+// RotationStatus reports whether a CA needs rotating, and when it's valid.
+type RotationStatus struct {
+	NeedsRotation bool
+	NotBefore     time.Time
+	NotAfter      time.Time
+}
+
+// Urgent reports whether less than a quarter of the CA's lifetime remains. A
+// CA first needs rotating with half its lifetime left, so by this point
+// rotations have been failing or skipped for a long time.
+func (s RotationStatus) Urgent(now time.Time) bool {
+	quarter := s.NotAfter.Sub(s.NotBefore) / 4
+	return now.After(s.NotAfter.Add(-quarter))
+}
+
 type RootCA struct {
 	Cert      *x509.Certificate
 	Key       crypto.Signer

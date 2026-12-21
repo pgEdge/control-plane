@@ -1,0 +1,3 @@
+kind: Added
+body: Automated rotation of the internal certificate authority. Each Control Plane server restarts twice during the rotation. The new `certificate_rotation_schedule` setting controls when and how often the Control Plane checks whether rotation is needed. Certificates that use the older P-256 encryption will be rotated automatically after this change.
+time: 2026-12-15T12:00:00.000000+00:00

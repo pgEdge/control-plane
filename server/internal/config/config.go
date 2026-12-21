@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/robfig/cron/v3"
 	"github.com/rs/zerolog"
 
 	"github.com/pgEdge/control-plane/server/internal/ds"
@@ -386,6 +387,7 @@ type Config struct {
 	ProfilingEnabled                bool         `koanf:"profiling_enabled" json:"profiling_enabled,omitempty"`
 	RandomPorts                     RandomPorts  `koanf:"random_ports" json:"random_ports,omitzero"`
 	DatabasesMonitorIntervalSeconds uint64       `koanf:"databases_monitor_interval_seconds" json:"databases_monitor_interval_seconds,omitempty"`
+	CertificateRotationSchedule     string       `koanf:"certificate_rotation_schedule" json:"certificate_rotation_schedule,omitempty"`
 }
 
 // ClientAddress is a convenience function to return the first client address.
@@ -483,6 +485,9 @@ func (c Config) Validate() error {
 	for _, err := range c.RandomPorts.validate() {
 		errs = append(errs, fmt.Errorf("random_ports.%w", err))
 	}
+	if _, err := cron.ParseStandard(c.CertificateRotationSchedule); err != nil {
+		errs = append(errs, fmt.Errorf("certificate_rotation_schedule: invalid cron expression %q: %w", c.CertificateRotationSchedule, err))
+	}
 	switch c.Orchestrator {
 	case OrchestratorSwarm:
 		for _, err := range c.DockerSwarm.validate() {
@@ -537,6 +542,7 @@ func DefaultConfig() (Config, error) {
 		SystemD:                         defaultSystemD(),
 		RandomPorts:                     defaultRandomPorts,
 		DatabasesMonitorIntervalSeconds: 30,
+		CertificateRotationSchedule:     "0 3 * * *",
 	}, nil
 }
 

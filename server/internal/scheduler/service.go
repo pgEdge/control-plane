@@ -129,6 +129,15 @@ func (s *Service) RegisterJob(ctx context.Context, job *StoredScheduledJob) erro
 	}
 	return s.registerJob(ctx, job)
 }
+
+// ScheduleLocalJob schedules a job on this host without storing it, so that
+// each host schedules it from its own configuration. Like a stored job, it
+// only runs on the scheduler leader. It replaces any job with the same ID.
+func (s *Service) ScheduleLocalJob(ctx context.Context, job *StoredScheduledJob) error {
+	s.UnregisterJob(job.ID)
+	return s.registerJob(ctx, job)
+}
+
 func (s *Service) DeleteJob(ctx context.Context, jobID string) error {
 	if _, err := s.store.Delete(jobID).Exec(ctx); err != nil {
 		return fmt.Errorf("failed to delete job: %w", err)
