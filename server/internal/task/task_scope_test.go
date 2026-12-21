@@ -14,9 +14,6 @@ func TestScopeString(t *testing.T) {
 	assert.Equal(t, "cluster", task.ScopeCluster.String())
 }
 
-// No cluster task types exist yet, so the cluster scope tests use this one.
-const testClusterTaskType = task.Type("rotate_ca")
-
 func TestOptionsValidation(t *testing.T) {
 	tests := []struct {
 		name        string
@@ -46,7 +43,7 @@ func TestOptionsValidation(t *testing.T) {
 			opts: task.Options{
 				Scope:     task.ScopeCluster,
 				ClusterID: "cluster-1",
-				Type:      testClusterTaskType,
+				Type:      task.TypeRotateCA,
 			},
 			expectError: "",
 		},
@@ -86,7 +83,7 @@ func TestOptionsValidation(t *testing.T) {
 			name: "cluster scope missing cluster_id",
 			opts: task.Options{
 				Scope: task.ScopeCluster,
-				Type:  testClusterTaskType,
+				Type:  task.TypeRotateCA,
 			},
 			expectError: "cluster_id is required for cluster scope",
 		},

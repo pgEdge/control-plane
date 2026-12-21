@@ -13,6 +13,7 @@ type Client interface {
 	JoinCluster(ctx context.Context, req *api.ClusterJoinToken) error
 	GetJoinToken(ctx context.Context) (*api.ClusterJoinToken, error)
 	GetCluster(ctx context.Context) (*api.Cluster, error)
+	RotateCA(ctx context.Context) (*api.RotateCAResponse, error)
 	ListClusterTasks(ctx context.Context, req *api.ListClusterTasksPayload) (*api.ListClusterTasksResponse, error)
 	GetClusterTask(ctx context.Context, req *api.GetClusterTaskPayload) (*api.Task, error)
 	GetClusterTaskLog(ctx context.Context, req *api.GetClusterTaskLogPayload) (*api.TaskLog, error)

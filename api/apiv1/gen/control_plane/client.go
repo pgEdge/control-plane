@@ -20,6 +20,7 @@ type Client struct {
 	GetJoinTokenEndpoint           goa.Endpoint
 	GetJoinOptionsEndpoint         goa.Endpoint
 	GetClusterEndpoint             goa.Endpoint
+	RotateCaEndpoint               goa.Endpoint
 	ListClusterTasksEndpoint       goa.Endpoint
 	GetClusterTaskEndpoint         goa.Endpoint
 	GetClusterTaskLogEndpoint      goa.Endpoint
@@ -51,13 +52,14 @@ type Client struct {
 }
 
 // NewClient initializes a "control-plane" service client given the endpoints.
-func NewClient(initCluster, joinCluster, getJoinToken, getJoinOptions, getCluster, listClusterTasks, getClusterTask, getClusterTaskLog, listHosts, getHost, removeHost, listDatabases, createDatabase, getDatabase, updateDatabase, applyUpgrade, deleteDatabase, backupDatabaseNode, switchoverDatabaseNode, failoverDatabaseNode, listDatabaseTasks, getDatabaseTask, getDatabaseTaskLog, listHostTasks, getHostTask, getHostTaskLog, listTasks, restoreDatabase, getVersion, restartInstance, stopInstance, startInstance, cancelDatabaseTask goa.Endpoint) *Client {
+func NewClient(initCluster, joinCluster, getJoinToken, getJoinOptions, getCluster, rotateCa, listClusterTasks, getClusterTask, getClusterTaskLog, listHosts, getHost, removeHost, listDatabases, createDatabase, getDatabase, updateDatabase, applyUpgrade, deleteDatabase, backupDatabaseNode, switchoverDatabaseNode, failoverDatabaseNode, listDatabaseTasks, getDatabaseTask, getDatabaseTaskLog, listHostTasks, getHostTask, getHostTaskLog, listTasks, restoreDatabase, getVersion, restartInstance, stopInstance, startInstance, cancelDatabaseTask goa.Endpoint) *Client {
 	return &Client{
 		InitClusterEndpoint:            initCluster,
 		JoinClusterEndpoint:            joinCluster,
 		GetJoinTokenEndpoint:           getJoinToken,
 		GetJoinOptionsEndpoint:         getJoinOptions,
 		GetClusterEndpoint:             getCluster,
+		RotateCaEndpoint:               rotateCa,
 		ListClusterTasksEndpoint:       listClusterTasks,
 		GetClusterTaskEndpoint:         getClusterTask,
 		GetClusterTaskLogEndpoint:      getClusterTaskLog,
@@ -109,6 +111,7 @@ func (c *Client) InitCluster(ctx context.Context, p *InitClusterRequest) (res *C
 //   - "host_already_in_cluster" (type *goa.ServiceError)
 //   - "invalid_join_token" (type *goa.ServiceError)
 //   - "invalid_input" (type *goa.ServiceError)
+//   - "operation_already_in_progress" (type *goa.ServiceError)
 //   - "server_error" (type *goa.ServiceError)
 //   - error: internal error
 func (c *Client) JoinCluster(ctx context.Context, p *ClusterJoinToken) (err error) {
@@ -137,6 +140,7 @@ func (c *Client) GetJoinToken(ctx context.Context) (res *ClusterJoinToken, err e
 //   - "cluster_not_initialized" (type *goa.ServiceError)
 //   - "invalid_join_token" (type *goa.ServiceError)
 //   - "invalid_input" (type *goa.ServiceError)
+//   - "operation_already_in_progress" (type *goa.ServiceError)
 //   - "server_error" (type *goa.ServiceError)
 //   - error: internal error
 func (c *Client) GetJoinOptions(ctx context.Context, p *ClusterJoinRequest) (res *ClusterJoinOptions, err error) {
@@ -160,6 +164,24 @@ func (c *Client) GetCluster(ctx context.Context) (res *Cluster, err error) {
 		return
 	}
 	return ires.(*Cluster), nil
+}
+
+// RotateCa calls the "rotate-ca" endpoint of the "control-plane" service.
+// RotateCa may return the following errors:
+//   - "cluster_not_initialized" (type *goa.ServiceError)
+//   - "database_not_modifiable" (type *goa.ServiceError)
+//   - "host_unreachable" (type *goa.ServiceError)
+//   - "operation_already_in_progress" (type *goa.ServiceError)
+//   - "partially_upgraded" (type *goa.ServiceError)
+//   - "server_error" (type *goa.ServiceError)
+//   - error: internal error
+func (c *Client) RotateCa(ctx context.Context) (res *RotateCAResponse, err error) {
+	var ires any
+	ires, err = c.RotateCaEndpoint(ctx, nil)
+	if err != nil {
+		return
+	}
+	return ires.(*RotateCAResponse), nil
 }
 
 // ListClusterTasks calls the "list-cluster-tasks" endpoint of the

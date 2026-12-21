@@ -209,6 +209,7 @@ jobs:
       - e2e_setup
       - select_e2e_tests
       - run:
+          no_output_timeout: 20m
           name: Run e2e tests with Docker Compose
           command: |
             make ci-compose-detached

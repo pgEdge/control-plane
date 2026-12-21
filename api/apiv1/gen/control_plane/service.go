@@ -25,6 +25,11 @@ type Service interface {
 	GetJoinOptions(context.Context, *ClusterJoinRequest) (res *ClusterJoinOptions, err error)
 	// Returns information about the cluster.
 	GetCluster(context.Context) (res *Cluster, err error)
+	// Replaces the cluster's internal certificate authority and reissues every
+	// certificate it signed. Each Control Plane server restarts twice, one at a
+	// time, and each database is updated three times. Every host must be reachable
+	// and upgraded to a version that supports rotation.
+	RotateCa(context.Context) (res *RotateCAResponse, err error)
 	// Lists all tasks for the cluster.
 	ListClusterTasks(context.Context, *ListClusterTasksPayload) (res *ListClusterTasksResponse, err error)
 	// Returns information about a particular task for the cluster.
@@ -103,7 +108,7 @@ const ServiceName = "control-plane"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [33]string{"init-cluster", "join-cluster", "get-join-token", "get-join-options", "get-cluster", "list-cluster-tasks", "get-cluster-task", "get-cluster-task-log", "list-hosts", "get-host", "remove-host", "list-databases", "create-database", "get-database", "update-database", "apply-upgrade", "delete-database", "backup-database-node", "switchover-database-node", "failover-database-node", "list-database-tasks", "get-database-task", "get-database-task-log", "list-host-tasks", "get-host-task", "get-host-task-log", "list-tasks", "restore-database", "get-version", "restart-instance", "stop-instance", "start-instance", "cancel-database-task"}
+var MethodNames = [34]string{"init-cluster", "join-cluster", "get-join-token", "get-join-options", "get-cluster", "rotate-ca", "list-cluster-tasks", "get-cluster-task", "get-cluster-task-log", "list-hosts", "get-host", "remove-host", "list-databases", "create-database", "get-database", "update-database", "apply-upgrade", "delete-database", "backup-database-node", "switchover-database-node", "failover-database-node", "list-database-tasks", "get-database-task", "get-database-task-log", "list-host-tasks", "get-host-task", "get-host-task-log", "list-tasks", "restore-database", "get-version", "restart-instance", "stop-instance", "start-instance", "cancel-database-task"}
 
 // A Control Plane API error.
 type APIError struct {
@@ -748,6 +753,9 @@ type Host struct {
 	SupportedPgedgeVersions []*PgEdgeVersion `json:"supported_pgedge_versions,omitempty"`
 	// The etcd mode for this host.
 	EtcdMode *string `json:"etcd_mode,omitempty"`
+	// The version of the Control Plane server running on this host. Empty for
+	// hosts running versions that didn't report it.
+	ControlPlaneVersion *string `json:"control_plane_version,omitempty"`
 }
 
 type HostCohort struct {
@@ -1099,6 +1107,13 @@ type RestoreRepositorySpec struct {
 	CustomOptions map[string]string `json:"custom_options,omitempty"`
 }
 
+// RotateCAResponse is the result type of the control-plane service rotate-ca
+// method.
+type RotateCAResponse struct {
+	// Task representing the CA rotation
+	Task *Task `json:"task"`
+}
+
 // Each element of this array is an individual SQL statement.
 type SQLScript []string
 
@@ -1391,24 +1406,34 @@ func MakeInvalidInput(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "invalid_input", false, false, false)
 }
 
-// MakeClusterNotInitialized builds a goa.ServiceError from an error.
-func MakeClusterNotInitialized(err error) *goa.ServiceError {
-	return goa.NewServiceError(err, "cluster_not_initialized", false, false, false)
-}
-
-// MakeNotFound builds a goa.ServiceError from an error.
-func MakeNotFound(err error) *goa.ServiceError {
-	return goa.NewServiceError(err, "not_found", false, false, false)
-}
-
 // MakeOperationAlreadyInProgress builds a goa.ServiceError from an error.
 func MakeOperationAlreadyInProgress(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "operation_already_in_progress", false, false, false)
 }
 
+// MakeClusterNotInitialized builds a goa.ServiceError from an error.
+func MakeClusterNotInitialized(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "cluster_not_initialized", false, false, false)
+}
+
 // MakeDatabaseNotModifiable builds a goa.ServiceError from an error.
 func MakeDatabaseNotModifiable(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "database_not_modifiable", false, false, false)
+}
+
+// MakeHostUnreachable builds a goa.ServiceError from an error.
+func MakeHostUnreachable(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "host_unreachable", false, false, false)
+}
+
+// MakePartiallyUpgraded builds a goa.ServiceError from an error.
+func MakePartiallyUpgraded(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "partially_upgraded", false, false, false)
+}
+
+// MakeNotFound builds a goa.ServiceError from an error.
+func MakeNotFound(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "not_found", false, false, false)
 }
 
 // MakeRestartFailed builds a goa.ServiceError from an error.

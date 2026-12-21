@@ -3,6 +3,7 @@ services:
     build:
       context: .
     command: run
+    restart: on-failure
     environment:
       - PGEDGE_HOST_ID=host-1
       - PGEDGE_DATA_DIR=/tmp/host-1

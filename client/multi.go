@@ -120,6 +120,14 @@ func (c *MultiServerClient) GetCluster(ctx context.Context) (res *api.Cluster, e
 	return server.GetCluster(ctx)
 }
 
+func (c *MultiServerClient) RotateCA(ctx context.Context) (*api.RotateCAResponse, error) {
+	server, err := c.liveServer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return server.RotateCA(ctx)
+}
+
 func (c *MultiServerClient) ListClusterTasks(ctx context.Context, req *api.ListClusterTasksPayload) (*api.ListClusterTasksResponse, error) {
 	server, err := c.liveServer(ctx)
 	if err != nil {

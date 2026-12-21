@@ -52,8 +52,24 @@ func RemoveMember(ctx context.Context, client *clientv3.Client, hostID string) e
 	return nil
 }
 
-func VerifyJoinToken(certSvc *certificates.Service, in string) error {
-	token := certSvc.JoinToken()
+// JoinToken returns the current join token. A CA rotation replaces the join
+// token, and this server may not have reloaded its CAs since the last one
+// completed, so it reloads them first.
+func JoinToken(ctx context.Context, certSvc *certificates.Service) (string, error) {
+	if err := certSvc.Reload(ctx); err != nil {
+		return "", fmt.Errorf("failed to reload CAs: %w", err)
+	}
+	return certSvc.JoinToken(), nil
+}
+
+// VerifyJoinToken checks the given token against the current join token. It
+// reloads the CAs first, so that a token that a completed rotation has
+// replaced is never accepted.
+func VerifyJoinToken(ctx context.Context, certSvc *certificates.Service, in string) error {
+	token, err := JoinToken(ctx, certSvc)
+	if err != nil {
+		return err
+	}
 	if subtle.ConstantTimeCompare([]byte(in), []byte(token)) != 1 {
 		return ErrInvalidJoinToken
 	}

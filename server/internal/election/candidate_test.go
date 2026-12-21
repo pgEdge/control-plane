@@ -102,4 +102,41 @@ func TestCandidate(t *testing.T) {
 		require.NoError(t, candidateB.Stop(ctx))
 		assert.False(t, candidateB.IsLeader())
 	})
+
+	t.Run("steps down when it can't renew its claim", func(t *testing.T) {
+		loggerFactory := testutils.LoggerFactory(t)
+		root := uuid.NewString()
+		ctx := t.Context()
+		name := election.Name(uuid.NewString())
+
+		// Candidate A uses its own client so that closing it cuts A off from
+		// etcd without affecting candidate B.
+		clientA := server.Client(t)
+		electionSvcA := election.NewService(election.NewElectionStore(clientA, root), loggerFactory)
+		electionSvcB := election.NewService(election.NewElectionStore(client, root), loggerFactory)
+
+		candidateA := electionSvcA.NewCandidate(name, "host-1", time.Second)
+		candidateB := electionSvcB.NewCandidate(name, "host-2", time.Second)
+
+		t.Cleanup(func() {
+			candidateA.Stop(context.Background())
+			candidateB.Stop(context.Background())
+		})
+
+		require.NoError(t, candidateA.Start(ctx))
+		assert.True(t, candidateA.IsLeader())
+
+		require.NoError(t, candidateB.Start(ctx))
+		assert.False(t, candidateB.IsLeader())
+
+		require.NoError(t, clientA.Close())
+
+		// A's renewals fail, so it steps down rather than reporting an error,
+		// and B claims leadership once A's claim expires.
+		assert.Eventually(t, func() bool {
+			return !candidateA.IsLeader()
+		}, 5*time.Second, 50*time.Millisecond, "candidate A should step down")
+		assert.Eventually(t, candidateB.IsLeader, 5*time.Second, 50*time.Millisecond,
+			"candidate B should claim leadership")
+	})
 }

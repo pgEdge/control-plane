@@ -42,6 +42,11 @@ type EtcdCreds struct {
 	CaCert     []byte `json:"ca_cert"`
 	ClientCert []byte `json:"client_cert"`
 	ClientKey  []byte `json:"client_key"`
+	// CertificatesOutdated is set by Refresh when the CA bundle has changed
+	// or the client cert wasn't issued by the signing CA, e.g. during a CA
+	// rotation. It's never set in the desired state, so setting it produces a
+	// diff that causes the certificates to be rewritten.
+	CertificatesOutdated bool `json:"certificates_outdated,omitempty"`
 }
 
 func (c *EtcdCreds) ResourceVersion() string {
@@ -104,6 +109,12 @@ func (c *EtcdCreds) Refresh(ctx context.Context, rc *resource.Context) error {
 	c.CaCert = caCert
 	c.ClientCert = clientCert
 	c.ClientKey = clientKey
+
+	certService, err := do.Invoke[*certificates.Service](rc.Injector)
+	if err != nil {
+		return err
+	}
+	c.CertificatesOutdated = certService.CertificatesOutdated(caCert, clientCert)
 
 	return nil
 }
@@ -168,6 +179,7 @@ func (c *EtcdCreds) Create(ctx context.Context, rc *resource.Context) error {
 			return fmt.Errorf("failed to change ownership for %s: %w", name, err)
 		}
 	}
+	c.CertificatesOutdated = false
 
 	return nil
 }

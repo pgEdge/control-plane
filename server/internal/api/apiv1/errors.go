@@ -7,6 +7,7 @@ import (
 	goa "goa.design/goa/v3/pkg"
 
 	api "github.com/pgEdge/control-plane/api/apiv1/gen/control_plane"
+	"github.com/pgEdge/control-plane/server/internal/certificates"
 	"github.com/pgEdge/control-plane/server/internal/database"
 	"github.com/pgEdge/control-plane/server/internal/etcd"
 	"github.com/pgEdge/control-plane/server/internal/host"
@@ -26,6 +27,8 @@ const (
 	errServerError                = "server_error"
 	errDatabaseAlreadyExists      = "database_already_exists"
 	errOperationNotSupported      = "operation_not_supported"
+	errPartiallyUpgraded          = "partially_upgraded"
+	errHostUnreachable            = "host_unreachable"
 )
 
 var (
@@ -67,6 +70,10 @@ func apiErr(err error) error {
 		return newAPIError(errNotFound, err.Error())
 	case errors.Is(err, host.ErrHostNotFound):
 		return ErrHostNotFound
+	case errors.Is(err, host.ErrPartiallyUpgraded):
+		return newAPIError(errPartiallyUpgraded, err.Error())
+	case errors.Is(err, host.ErrHostUnreachable):
+		return newAPIError(errHostUnreachable, err.Error())
 	case errors.Is(err, task.ErrTaskNotFound):
 		return ErrTaskNotFound
 	case errors.Is(err, database.ErrDatabaseNotModifiable):
@@ -77,6 +84,8 @@ func apiErr(err error) error {
 		return ErrInvalidJoinToken
 	case errors.Is(err, workflows.ErrDuplicateWorkflow):
 		return ErrOperationAlreadyInProgress
+	case errors.Is(err, certificates.ErrRotationInProgress):
+		return newAPIError(errOperationAlreadyInProgress, err.Error())
 	case errors.Is(err, database.ErrDatabaseAlreadyExists):
 		return ErrDatabaseAlreadyExists
 	case errors.Is(err, database.ErrInvalidDatabaseUpdate):

@@ -10,10 +10,19 @@ import (
 	"github.com/pgEdge/control-plane/server/internal/etcd"
 	"github.com/pgEdge/control-plane/server/internal/healthcheck"
 	"github.com/pgEdge/control-plane/server/internal/storage"
+	"github.com/pgEdge/control-plane/server/internal/version"
 )
 
-// ErrHostNotFound indicates that no host exists with the given ID.
-var ErrHostNotFound = errors.New("host not found")
+var (
+	// ErrHostNotFound indicates that no host exists with the given ID.
+	ErrHostNotFound = errors.New("host not found")
+	// ErrPartiallyUpgraded indicates that some hosts run a Control Plane
+	// version that doesn't report its version, and so can't take part in
+	// operations that need every host to be upgraded.
+	ErrPartiallyUpgraded = errors.New("some hosts have not been upgraded")
+	// ErrHostUnreachable indicates that a host isn't checking in.
+	ErrHostUnreachable = errors.New("host is unreachable")
+)
 
 type Orchestrator interface {
 	PopulateHost(ctx context.Context, h *Host) error
@@ -58,6 +67,15 @@ func (s *Service) UpdateHost(ctx context.Context) error {
 		// 	},
 		// },
 	}
+	info, err := version.GetInfo()
+	if err != nil {
+		return fmt.Errorf("failed to get version info: %w", err)
+	}
+	host.ControlPlaneVersion = info.Version
+	if host.ControlPlaneVersion == "" {
+		// An empty version means the host predates version reporting.
+		host.ControlPlaneVersion = "unknown"
+	}
 	if err := s.orchestrator.PopulateHost(ctx, host); err != nil {
 		return fmt.Errorf("failed to populate orchestrator info: %w", err)
 	}
@@ -68,7 +86,7 @@ func (s *Service) UpdateHost(ctx context.Context) error {
 	// 		break
 	// 	}
 	// }
-	err := s.store.Host.
+	err = s.store.Host.
 		Put(toStorage(host)).
 		Exec(ctx)
 	if err != nil {
@@ -104,6 +122,33 @@ func (s *Service) UpdateHostStatus(ctx context.Context) error {
 		return fmt.Errorf("failed to persist host status: %w", err)
 	}
 
+	return nil
+}
+
+// CheckRotationReady returns every host if each can take part in a CA
+// rotation: it must be reachable and running a version that supports it.
+func (s *Service) CheckRotationReady(ctx context.Context) ([]*Host, error) {
+	hosts, err := s.GetAllHosts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkRotationReady(hosts); err != nil {
+		return nil, err
+	}
+	return hosts, nil
+}
+
+func checkRotationReady(hosts []*Host) error {
+	for _, h := range hosts {
+		if h.Status.State == HostStateUnreachable {
+			return fmt.Errorf("%w: %s", ErrHostUnreachable, h.ID)
+		}
+		// Hosts only report their version once they're running a version
+		// that supports CA rotation.
+		if h.ControlPlaneVersion == "" {
+			return fmt.Errorf("%w: %s", ErrPartiallyUpgraded, h.ID)
+		}
+	}
 	return nil
 }
 

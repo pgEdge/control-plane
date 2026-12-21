@@ -387,20 +387,20 @@ func (e *EmbeddedEtcd) IsInitialized() (bool, error) {
 	return true, nil
 }
 
-func (e *EmbeddedEtcd) JoinToken() (string, error) {
+func (e *EmbeddedEtcd) JoinToken(ctx context.Context) (string, error) {
 	if e.certSvc == nil {
 		return "", errors.New("etcd not initialized")
 	}
 
-	return e.certSvc.JoinToken(), nil
+	return JoinToken(ctx, e.certSvc)
 }
 
-func (e *EmbeddedEtcd) VerifyJoinToken(in string) error {
+func (e *EmbeddedEtcd) VerifyJoinToken(ctx context.Context, in string) error {
 	if e.certSvc == nil {
 		return errors.New("etcd not initialized")
 	}
 
-	return VerifyJoinToken(e.certSvc, in)
+	return VerifyJoinToken(ctx, e.certSvc, in)
 }
 
 func (e *EmbeddedEtcd) GetClient() (*clientv3.Client, error) {
@@ -431,7 +431,7 @@ func (e *EmbeddedEtcd) AddHost(ctx context.Context, opts HostCredentialOptions) 
 		return nil, fmt.Errorf("failed to get etcd client: %w", err)
 	}
 
-	return CreateHostCredentials(ctx, client, e.certSvc, opts)
+	return addHost(ctx, client, e.certSvc, opts)
 }
 
 func (e *EmbeddedEtcd) RemoveHost(ctx context.Context, hostID string) error {
@@ -780,4 +780,8 @@ func clientForEmbedded(cfg config.Config, logger zerolog.Logger, etcd *embed.Etc
 	}
 
 	return client, nil
+}
+
+func (e *EmbeddedEtcd) WriteHostCertificates(ctx context.Context) (bool, error) {
+	return writeHostCertificates(ctx, e.certSvc, e.cfg.Config(), true)
 }

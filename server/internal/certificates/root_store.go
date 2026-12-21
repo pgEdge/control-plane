@@ -12,11 +12,25 @@ import (
 	"github.com/pgEdge/control-plane/server/internal/storage"
 )
 
+// RotationStage is the stage of an in-progress CA rotation. It's only set on
+// the next CA.
+type RotationStage string
+
+const (
+	// RotationStageTrust means that the next CA is trusted alongside the
+	// current CA, but the current CA still signs new certificates.
+	RotationStageTrust RotationStage = "trust"
+	// RotationStageReissue means that the next CA signs new certificates and
+	// both CAs are still trusted.
+	RotationStageReissue RotationStage = "reissue"
+)
+
 type StoredCA struct {
 	storage.StoredValue
-	KeyPEM    string `json:"key_pem"`
-	CertPEM   string `json:"cert_pem"`
-	JoinToken string `json:"join_token"`
+	KeyPEM        string        `json:"key_pem"`
+	CertPEM       string        `json:"cert_pem"`
+	JoinToken     string        `json:"join_token"`
+	RotationStage RotationStage `json:"rotation_stage,omitempty"`
 }
 
 type CAStore struct {
@@ -48,6 +62,27 @@ func (s *CAStore) Create(item *StoredCA) storage.PutOp[*StoredCA] {
 func (s *CAStore) Update(item *StoredCA) storage.PutOp[*StoredCA] {
 	key := s.Key()
 	return storage.NewUpdateOp(s.client, key, item)
+}
+
+// NextKey is where the next CA is stored while a rotation is in progress.
+func (s *CAStore) NextKey() string {
+	return storage.Key("/", s.root, "root_ca_next")
+}
+
+func (s *CAStore) GetNext() storage.GetOp[*StoredCA] {
+	return storage.NewGetOp[*StoredCA](s.client, s.NextKey())
+}
+
+func (s *CAStore) CreateNext(item *StoredCA) storage.PutOp[*StoredCA] {
+	return storage.NewCreateOp(s.client, s.NextKey(), item)
+}
+
+func (s *CAStore) UpdateNext(item *StoredCA) storage.PutOp[*StoredCA] {
+	return storage.NewUpdateOp(s.client, s.NextKey(), item)
+}
+
+func (s *CAStore) DeleteNext(item *StoredCA) storage.DeleteValueOp[*StoredCA] {
+	return storage.NewDeleteValueOp(s.client, s.NextKey(), item)
 }
 
 func RootCAToStored(ca *RootCA) (*StoredCA, error) {
