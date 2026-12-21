@@ -1171,41 +1171,57 @@ func extraNetworksToAPI(nets []database.ExtraNetworkSpec) []*api.ExtraNetworkSpe
 }
 
 func taskListOptionsFromHost(req *api.ListHostTasksPayload) (task.TaskListOptions, error) {
+	return taskListOptionsFromParams(req.AfterTaskID, req.Limit, req.SortOrder)
+}
+
+func taskLogOptionsFromHost(req *api.GetHostTaskLogPayload) (task.TaskLogOptions, error) {
+	return taskLogOptionsFromParams(req.AfterEntryID, req.Limit)
+}
+
+func taskListOptionsFromCluster(req *api.ListClusterTasksPayload) (task.TaskListOptions, error) {
+	return taskListOptionsFromParams(req.AfterTaskID, req.Limit, req.SortOrder)
+}
+
+func taskLogOptionsFromCluster(req *api.GetClusterTaskLogPayload) (task.TaskLogOptions, error) {
+	return taskLogOptionsFromParams(req.AfterEntryID, req.Limit)
+}
+
+func taskListOptionsFromParams(afterTaskID *string, limit *int, sortOrder *string) (task.TaskListOptions, error) {
 	options := task.TaskListOptions{}
-	if req.Limit != nil {
-		options.Limit = *req.Limit
+	if limit != nil {
+		options.Limit = *limit
 	}
-	if req.AfterTaskID != nil {
-		afterTaskID, err := uuid.Parse(*req.AfterTaskID)
+	if afterTaskID != nil {
+		id, err := uuid.Parse(*afterTaskID)
 		if err != nil {
-			return task.TaskListOptions{}, fmt.Errorf("invalid after task ID %q: %w", *req.AfterTaskID, err)
+			return task.TaskListOptions{}, fmt.Errorf("invalid after task ID %q: %w", *afterTaskID, err)
 		}
-		options.AfterTaskID = afterTaskID
+		options.AfterTaskID = id
 	}
-	if req.SortOrder != nil {
-		switch *req.SortOrder {
+	if sortOrder != nil {
+		switch *sortOrder {
 		case "asc", "ascend", "ascending":
 			options.SortOrder = task.SortAscend
 		case "desc", "descend", "descending":
 			options.SortOrder = task.SortDescend
 		default:
-			return task.TaskListOptions{}, fmt.Errorf("invalid sort order %q", *req.SortOrder)
+			return task.TaskListOptions{}, fmt.Errorf("invalid sort order %q", *sortOrder)
 		}
 	}
 	return options, nil
 }
 
-func taskLogOptionsFromHost(req *api.GetHostTaskLogPayload) (task.TaskLogOptions, error) {
+func taskLogOptionsFromParams(afterEntryID *string, limit *int) (task.TaskLogOptions, error) {
 	options := task.TaskLogOptions{}
-	if req.Limit != nil {
-		options.Limit = *req.Limit
+	if limit != nil {
+		options.Limit = *limit
 	}
-	if req.AfterEntryID != nil {
-		afterEntryID, err := uuid.Parse(*req.AfterEntryID)
+	if afterEntryID != nil {
+		id, err := uuid.Parse(*afterEntryID)
 		if err != nil {
-			return task.TaskLogOptions{}, fmt.Errorf("invalid after entry ID %q: %w", *req.AfterEntryID, err)
+			return task.TaskLogOptions{}, fmt.Errorf("invalid after entry ID %q: %w", *afterEntryID, err)
 		}
-		options.AfterEntryID = afterEntryID
+		options.AfterEntryID = id
 	}
 	return options, nil
 }
@@ -1239,6 +1255,8 @@ func parseScope(scopeStr string) (task.Scope, error) {
 		return task.ScopeDatabase, nil
 	case "host":
 		return task.ScopeHost, nil
+	case "cluster":
+		return task.ScopeCluster, nil
 	default:
 		return "", fmt.Errorf("invalid scope %q", scopeStr)
 	}

@@ -261,6 +261,18 @@ func (s *PreInitHandlers) CancelDatabaseTask(ctx context.Context, req *api.Cance
 	return nil, ErrUninitialized
 }
 
+func (s *PreInitHandlers) ListClusterTasks(ctx context.Context, req *api.ListClusterTasksPayload) (*api.ListClusterTasksResponse, error) {
+	return nil, ErrUninitialized
+}
+
+func (s *PreInitHandlers) GetClusterTask(ctx context.Context, req *api.GetClusterTaskPayload) (*api.Task, error) {
+	return nil, ErrUninitialized
+}
+
+func (s *PreInitHandlers) GetClusterTaskLog(ctx context.Context, req *api.GetClusterTaskLogPayload) (*api.TaskLog, error) {
+	return nil, ErrUninitialized
+}
+
 func (s *PreInitHandlers) ListHostTasks(ctx context.Context, req *api.ListHostTasksPayload) (*api.ListHostTasksResponse, error) {
 	return nil, ErrUninitialized
 }

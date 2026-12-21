@@ -126,6 +126,112 @@ func BuildGetJoinOptionsPayload(controlPlaneGetJoinOptionsBody string) (*control
 	return v, nil
 }
 
+// BuildListClusterTasksPayload builds the payload for the control-plane
+// list-cluster-tasks endpoint from CLI flags.
+func BuildListClusterTasksPayload(controlPlaneListClusterTasksAfterTaskID string, controlPlaneListClusterTasksLimit string, controlPlaneListClusterTasksSortOrder string) (*controlplane.ListClusterTasksPayload, error) {
+	var err error
+	var afterTaskID *string
+	{
+		if controlPlaneListClusterTasksAfterTaskID != "" {
+			afterTaskID = &controlPlaneListClusterTasksAfterTaskID
+			err = goa.MergeErrors(err, goa.ValidateFormat("after_task_id", *afterTaskID, goa.FormatUUID))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var limit *int
+	{
+		if controlPlaneListClusterTasksLimit != "" {
+			var v int64
+			v, err = strconv.ParseInt(controlPlaneListClusterTasksLimit, 10, strconv.IntSize)
+			val := int(v)
+			limit = &val
+			if err != nil {
+				return nil, fmt.Errorf("invalid value for limit, must be INT")
+			}
+		}
+	}
+	var sortOrder *string
+	{
+		if controlPlaneListClusterTasksSortOrder != "" {
+			sortOrder = &controlPlaneListClusterTasksSortOrder
+			if !(*sortOrder == "asc" || *sortOrder == "ascend" || *sortOrder == "ascending" || *sortOrder == "desc" || *sortOrder == "descend" || *sortOrder == "descending") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("sort_order", *sortOrder, []any{"asc", "ascend", "ascending", "desc", "descend", "descending"}))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	v := &controlplane.ListClusterTasksPayload{}
+	v.AfterTaskID = afterTaskID
+	v.Limit = limit
+	v.SortOrder = sortOrder
+
+	return v, nil
+}
+
+// BuildGetClusterTaskPayload builds the payload for the control-plane
+// get-cluster-task endpoint from CLI flags.
+func BuildGetClusterTaskPayload(controlPlaneGetClusterTaskTaskID string) (*controlplane.GetClusterTaskPayload, error) {
+	var err error
+	var taskID string
+	{
+		taskID = controlPlaneGetClusterTaskTaskID
+		err = goa.MergeErrors(err, goa.ValidateFormat("task_id", taskID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &controlplane.GetClusterTaskPayload{}
+	v.TaskID = taskID
+
+	return v, nil
+}
+
+// BuildGetClusterTaskLogPayload builds the payload for the control-plane
+// get-cluster-task-log endpoint from CLI flags.
+func BuildGetClusterTaskLogPayload(controlPlaneGetClusterTaskLogTaskID string, controlPlaneGetClusterTaskLogAfterEntryID string, controlPlaneGetClusterTaskLogLimit string) (*controlplane.GetClusterTaskLogPayload, error) {
+	var err error
+	var taskID string
+	{
+		taskID = controlPlaneGetClusterTaskLogTaskID
+		err = goa.MergeErrors(err, goa.ValidateFormat("task_id", taskID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var afterEntryID *string
+	{
+		if controlPlaneGetClusterTaskLogAfterEntryID != "" {
+			afterEntryID = &controlPlaneGetClusterTaskLogAfterEntryID
+			err = goa.MergeErrors(err, goa.ValidateFormat("after_entry_id", *afterEntryID, goa.FormatUUID))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var limit *int
+	{
+		if controlPlaneGetClusterTaskLogLimit != "" {
+			var v int64
+			v, err = strconv.ParseInt(controlPlaneGetClusterTaskLogLimit, 10, strconv.IntSize)
+			val := int(v)
+			limit = &val
+			if err != nil {
+				return nil, fmt.Errorf("invalid value for limit, must be INT")
+			}
+		}
+	}
+	v := &controlplane.GetClusterTaskLogPayload{}
+	v.TaskID = taskID
+	v.AfterEntryID = afterEntryID
+	v.Limit = limit
+
+	return v, nil
+}
+
 // BuildGetHostPayload builds the payload for the control-plane get-host
 // endpoint from CLI flags.
 func BuildGetHostPayload(controlPlaneGetHostHostID string) (*controlplane.GetHostPayload, error) {
@@ -933,8 +1039,8 @@ func BuildListTasksPayload(controlPlaneListTasksScope string, controlPlaneListTa
 	{
 		if controlPlaneListTasksScope != "" {
 			scope = &controlPlaneListTasksScope
-			if !(*scope == "database" || *scope == "host") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("scope", *scope, []any{"database", "host"}))
+			if !(*scope == "database" || *scope == "host" || *scope == "cluster") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("scope", *scope, []any{"database", "host", "cluster"}))
 			}
 			if err != nil {
 				return nil, err

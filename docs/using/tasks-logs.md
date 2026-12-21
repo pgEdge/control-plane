@@ -4,7 +4,7 @@ The pgEdge Control Plane provides tools to monitor asynchronous operations and a
 
 ## Tasks
 
-Every asynchronous operation managed by the pgEdge Control Plane produces a *task* that you can use to track the progress of that operation. Tasks are scoped to either a database or a host, depending on the type of operation.
+Every asynchronous operation managed by the pgEdge Control Plane produces a *task* that you can use to track the progress of that operation. Tasks are scoped to a database, a host, or the whole cluster, depending on the type of operation.
 
 ### Listing All Tasks
 
@@ -16,7 +16,7 @@ To list all tasks across all scopes, submit a `GET` request to the `/v1/tasks` e
     curl http://host-3:3000/v1/tasks
     ```
 
-You can filter tasks by scope (`database` or `host`) and entity ID:
+You can filter tasks by scope (`database`, `host`, or `cluster`) and entity ID:
 
 === "curl"
 
@@ -156,6 +156,20 @@ The same pagination options (`after_entry_id` and `limit`) are supported:
 
     ```sh
     curl 'http://host-3:3000/v1/hosts/host-1/tasks/d3cd2fab-4b1f-4eb9-b614-181c10b07acd/logs?limit=10'
+    ```
+
+## Cluster Tasks
+
+Operations that affect the whole cluster produce tasks scoped to the cluster.
+The cluster task endpoints support the same pagination and sorting options as
+the host task endpoints:
+
+=== "curl"
+
+    ```sh
+    curl http://host-3:3000/v1/cluster/tasks
+    curl http://host-3:3000/v1/cluster/tasks/d3cd2fab-4b1f-4eb9-b614-181c10b07acd
+    curl http://host-3:3000/v1/cluster/tasks/d3cd2fab-4b1f-4eb9-b614-181c10b07acd/logs
     ```
 
 ## Viewing Postgres Logs
