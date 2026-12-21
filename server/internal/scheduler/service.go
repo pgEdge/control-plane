@@ -16,6 +16,7 @@ import (
 )
 
 type Service struct {
+	appCtx     context.Context
 	logger     zerolog.Logger
 	store      *ScheduledJobStore
 	executor   WorkflowExecutor
@@ -49,6 +50,10 @@ func NewService(
 
 func (s *Service) Start(ctx context.Context) error {
 	s.logger.Debug().Msg("starting scheduler service")
+
+	// Jobs run for the lifetime of the application, not the lifetime of the
+	// operation that registered them.
+	s.appCtx = ctx
 
 	if err := s.elector.Start(ctx); err != nil {
 		return fmt.Errorf("failed to start elector: %w", err)
@@ -87,7 +92,7 @@ func (s *Service) Shutdown() error {
 	return nil
 }
 
-func (s *Service) registerJob(ctx context.Context, job *StoredScheduledJob) error {
+func (s *Service) registerJob(job *StoredScheduledJob) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -101,7 +106,7 @@ func (s *Service) registerJob(ctx context.Context, job *StoredScheduledJob) erro
 	}
 
 	gocronJob, err := s.scheduler.Cron(job.CronExpr).Tag(job.ID).Do(func() {
-		runner.Run(ctx)
+		runner.Run(s.appCtx)
 	})
 	if err != nil {
 		return fmt.Errorf("failed to schedule job '%s': %w", job.ID, err)
@@ -127,7 +132,7 @@ func (s *Service) RegisterJob(ctx context.Context, job *StoredScheduledJob) erro
 	if err := s.store.Put(job).Exec(ctx); err != nil {
 		return fmt.Errorf("failed to store job: %w", err)
 	}
-	return s.registerJob(ctx, job)
+	return s.registerJob(job)
 }
 func (s *Service) DeleteJob(ctx context.Context, jobID string) error {
 	if _, err := s.store.Delete(jobID).Exec(ctx); err != nil {
@@ -162,7 +167,7 @@ func (s *Service) watchJobChanges(ctx context.Context) error {
 		switch e.Type {
 		case storage.EventTypePut:
 			s.logger.Debug().Str("job_id", e.Value.ID).Msg("detected job creation or update")
-			if err := s.registerJob(ctx, e.Value); err != nil {
+			if err := s.registerJob(e.Value); err != nil {
 				return fmt.Errorf("failed to register job from watch: %w", err)
 			}
 		case storage.EventTypeDelete:
