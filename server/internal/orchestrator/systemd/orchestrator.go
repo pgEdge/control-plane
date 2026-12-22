@@ -447,6 +447,9 @@ func (o *Orchestrator) GenerateInstanceRestoreResources(ctx context.Context, spe
 		return nil, err
 	}
 
+	// The instance must wait for the restore, which stops and restarts it.
+	instance.Instance.OrchestratorDependencies = append(instance.Instance.OrchestratorDependencies, PgBackRestRestoreResourceIdentifier(spec.InstanceID))
+
 	err = instance.AddInstanceDependencies(&PgBackRestRestore{
 		DatabaseID:     spec.DatabaseID,
 		HostID:         spec.HostID,

@@ -35,6 +35,17 @@ type PostgresDatabaseResource struct {
 	HasRestoreConfig   bool                  `json:"has_restore_config"`
 	ExtraDependencies  []resource.Identifier `json:"extra_dependencies"`
 	PostDatabaseCreate *Script               `json:"post_database_create,omitempty"`
+	// RestoreSnapshot is only set while a failed restore is waiting to be
+	// retried.
+	RestoreSnapshot *RestoreSnapshot `json:"restore_snapshot,omitempty"`
+}
+
+// RestoreSnapshot is the replication set membership from a restored catalog.
+// A failed postRestore attempt saves it with the resource, so the retry
+// restores it rather than reading a catalog that the attempt changed.
+type RestoreSnapshot struct {
+	Sets   []postgres.ReplicationSet      `json:"sets"`
+	Tables []postgres.ReplicationSetTable `json:"tables"`
 }
 
 func (p *PostgresDatabaseResource) ResourceVersion() string {
@@ -117,6 +128,17 @@ func (p *PostgresDatabaseResource) refreshSpockNode(ctx context.Context, conn *p
 }
 
 func (p *PostgresDatabaseResource) Create(ctx context.Context, rc *resource.Context) error {
+	restorePending := p.restorePending(rc)
+	if restorePending {
+		// Loaded before anything below can fail, so that a failed attempt
+		// keeps the snapshot that an earlier attempt saved.
+		snapshot, err := p.savedRestoreSnapshot(rc)
+		if err != nil {
+			return err
+		}
+		p.RestoreSnapshot = snapshot
+	}
+
 	orch, err := do.Invoke[Orchestrator](rc.Injector)
 	if err != nil {
 		return err
@@ -135,7 +157,7 @@ func (p *PostgresDatabaseResource) Create(ctx context.Context, rc *resource.Cont
 		return fmt.Errorf("failed to get node dsn: %w", err)
 	}
 
-	if p.isFirstTimeSetup(rc) && p.HasRestoreConfig {
+	if restorePending {
 		if err := p.postRestore(ctx, rc, primary, dsn); err != nil {
 			return err
 		}
@@ -181,30 +203,30 @@ func (p *PostgresDatabaseResource) postRestore(ctx context.Context, rc *resource
 		return nil
 	}
 
-	enabled, err := postgres.IsSpockEnabled().Scalar(ctx, conn)
+	snapshot := p.RestoreSnapshot
+	if snapshot == nil {
+		snapshot, err = readRestoreSnapshot(ctx, conn)
+		if err != nil {
+			return err
+		}
+	}
+	// Saved with the resource if this attempt fails.
+	p.RestoreSnapshot = snapshot
+
+	// This also runs when Spock isn't enabled, because an earlier attempt can
+	// fail after dropping Spock but before dropping the slots and origins.
+	err = postgres.DropSpockAndCleanupSlots(p.DatabaseName).Exec(ctx, conn)
 	if err != nil {
-		return fmt.Errorf("failed to check if spock is enabled: %w", err)
+		return fmt.Errorf("failed to drop spock: %w", err)
 	}
 
-	if enabled {
-		sets, err := postgres.GetReplicationSets().Structs(ctx, conn)
-		if err != nil {
-			return fmt.Errorf("failed to query replication sets: %w", err)
-		}
-		tabs, err := postgres.GetReplicationSetTables().Structs(ctx, conn)
-		if err != nil {
-			return fmt.Errorf("failed to query replication set tables: %w", err)
-		}
-		err = postgres.DropSpockAndCleanupSlots(p.DatabaseName).Exec(ctx, conn)
-		if err != nil {
-			return fmt.Errorf("failed to drop spock: %w", err)
-		}
+	if snapshot != nil {
 		// The tables are added to the restored replication sets below.
 		err = postgres.InitializeSpockNode(p.NodeName, dsn, false).Exec(ctx, conn)
 		if err != nil {
 			return fmt.Errorf("failed to reinitialize spock: %w", err)
 		}
-		err = postgres.RestoreReplicationSets(sets, tabs).Exec(ctx, conn)
+		err = postgres.RestoreReplicationSets(snapshot.Sets, snapshot.Tables).Exec(ctx, conn)
 		if err != nil {
 			return fmt.Errorf("failed to restore spock replication sets: %w", err)
 		}
@@ -219,8 +241,43 @@ func (p *PostgresDatabaseResource) postRestore(ctx context.Context, rc *resource
 			return fmt.Errorf("failed to initialize spock: %w", err)
 		}
 	}
+	p.RestoreSnapshot = nil
 
 	return nil
+}
+
+// readRestoreSnapshot returns nil if the restored database doesn't have Spock.
+func readRestoreSnapshot(ctx context.Context, conn *pgx.Conn) (*RestoreSnapshot, error) {
+	enabled, err := postgres.IsSpockEnabled().Scalar(ctx, conn)
+	if err != nil {
+		return nil, fmt.Errorf("failed to check if spock is enabled: %w", err)
+	}
+	if !enabled {
+		return nil, nil
+	}
+	sets, err := postgres.GetReplicationSets().Structs(ctx, conn)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query replication sets: %w", err)
+	}
+	tabs, err := postgres.GetReplicationSetTables().Structs(ctx, conn)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query replication set tables: %w", err)
+	}
+	return &RestoreSnapshot{Sets: sets, Tables: tabs}, nil
+}
+
+// savedRestoreSnapshot returns the snapshot that a failed attempt saved, if
+// any.
+func (p *PostgresDatabaseResource) savedRestoreSnapshot(rc *resource.Context) (*RestoreSnapshot, error) {
+	data, ok := rc.State.Get(p.Identifier())
+	if !ok {
+		return nil, nil
+	}
+	saved, err := resource.ToResource[*PostgresDatabaseResource](data)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read saved database resource: %w", err)
+	}
+	return saved.RestoreSnapshot, nil
 }
 
 func (p *PostgresDatabaseResource) create(ctx context.Context, rc *resource.Context, primary *InstanceResource, dsn *postgres.DSN) error {
@@ -341,13 +398,17 @@ func (p *PostgresDatabaseResource) updateOwner(ctx context.Context, rc *resource
 	return nil
 }
 
-func (p *PostgresDatabaseResource) isFirstTimeSetup(rc *resource.Context) bool {
-	// This database will already exist in the state if it's been successfully
-	// created before. It's important that we use State.Get here rather than
-	// FromContext/FromState so that we can ignore the NeedsRecreate flag on the
-	// resource data.
-	_, ok := rc.State.Get(p.Identifier())
-	return !ok
+// restorePending reports whether postRestore needs to run. It runs when the
+// database is first created from a restore, and again if that failed, since a
+// failed attempt can leave the Spock catalog that was copied with the data.
+func (p *PostgresDatabaseResource) restorePending(rc *resource.Context) bool {
+	if !p.HasRestoreConfig {
+		return false
+	}
+	// State.Get rather than FromContext, because a failed attempt is in the
+	// state with NeedsRecreate set.
+	data, ok := rc.State.Get(p.Identifier())
+	return !ok || (data.NeedsRecreate && data.Error != "")
 }
 
 func (p *PostgresDatabaseResource) validateIsPrimary(ctx context.Context, primary *InstanceResource, conn *pgx.Conn) error {

@@ -79,6 +79,12 @@
     [
       {
         "type": "create",
+        "resource_id": "database.pending_restore::n1",
+        "reason": "does_not_exist",
+        "diff": null
+      },
+      {
+        "type": "create",
         "resource_id": "orchestrator.restore_resource::n1-instance-restore-1-1-id",
         "reason": "does_not_exist",
         "diff": null
@@ -185,6 +191,13 @@
         "type": "create",
         "resource_id": "database.subscription::n2:n1:test",
         "reason": "does_not_exist",
+        "diff": null
+      }
+    ],
+    [
+      {
+        "type": "delete",
+        "resource_id": "database.pending_restore::n1",
         "diff": null
       }
     ]

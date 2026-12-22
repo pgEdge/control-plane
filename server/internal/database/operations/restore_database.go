@@ -56,6 +56,14 @@ func (n *NodeRestoreResources) nodeResourceState() (*resource.State, error) {
 	return state, nil
 }
 
+func (n *NodeRestoreResources) pendingRestore() *database.PendingRestoreResource {
+	pending := &database.PendingRestoreResource{NodeName: n.NodeName}
+	if n.RestoreConfig != nil {
+		pending.SourceDatabaseName = n.RestoreConfig.SourceDatabaseName
+	}
+	return pending
+}
+
 // RestoreNode returns a sequence of states that restore the given node. Unlike
 // some of the other functions in this package, these states are not diffs, and
 // each state should be merged onto the same base state. This is necessary to
@@ -75,6 +83,12 @@ func RestoreNode(node *NodeRestoreResources) ([]*resource.State, error) {
 	restoreState, err := node.RestoreInstance.InstanceState()
 	if err != nil {
 		return nil, fmt.Errorf("failed to compute state for restore resources: %w", err)
+	}
+	// The marker has no dependencies, so it's created before the data copy
+	// and stays if any later step fails, including the scale up.
+	err = restoreState.AddResource(node.pendingRestore())
+	if err != nil {
+		return nil, fmt.Errorf("failed to add pending restore resource to state: %w", err)
 	}
 	states = append(states, restoreState)
 
@@ -96,6 +110,12 @@ func RestoreNode(node *NodeRestoreResources) ([]*resource.State, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The end state deletes the marker, after the database resource finishes
+	// the restore.
+	err = nodeState.AddResource(node.pendingRestore())
+	if err != nil {
+		return nil, fmt.Errorf("failed to add pending restore resource to state: %w", err)
+	}
 	states[len(states)-1].Merge(nodeState)
 
 	return states, nil
@@ -111,6 +131,14 @@ func RestoreDatabase(
 	nodes []*NodeResources,
 	targets []*NodeRestoreResources,
 ) ([]resource.Plan, error) {
+	// A node that isn't being restored can still have a restore that didn't
+	// finish.
+	for _, n := range nodes {
+		if err := resumePendingRestore(start, n); err != nil {
+			return nil, err
+		}
+	}
+
 	// The other states will be applied on top of this base state.
 	base, err := EndState(nodes, nil)
 	if err != nil {
