@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.1.0 - 2026-12-22
+
+### Added
+
+- Added support for Postgres 19. On hosts that use the Docker Swarm orchestrator, Postgres 19.0 is available with Spock 5.0.15 and, as a preview, with Spock 6.0.0-beta2. Postgres 18.7 with Spock 5.0.15 remains the default. On hosts that use the systemd orchestrator, the Control Plane now detects Postgres 19 installations, and Postgres 19 becomes the default on hosts where it's the newest stable version installed.
+- Added support for pgEdge Postgres MCP Server 1.2.0, which includes several security fixes and is now the default MCP version. Versions 1.0.0 and 1.1.0 remain available.
+
+### Changed
+
+- Creating or updating a database that uses a host that has stopped responding now fails right away with an `invalid_input` error that names the host. Previously, the request failed only after a 5-minute timeout.
+
+### Removed
+
+- The Control Plane no longer creates the `pgedge_superuser` role in new databases. Existing databases that already have this role are not affected. If a database user in your spec lists `pgedge_superuser` in its `roles`, creating a new database fails unless the role already exists. To fix this, remove the role from the user's `roles`, or create the role in a `post_init` script.
+
+### Security
+
+- The Control Plane now requires TLS 1.3 for its connections to Postgres. Previously, it also accepted TLS 1.2. Database specs can no longer set `ssl_max_protocol_version` below `TLSv1.3`. If any of your database specs set it below `TLSv1.3`, remove it before upgrading. Otherwise, the Control Plane can't connect to those databases after the upgrade, so it can't update or delete them.
+- Databases with Postgres 18 or later now offer hybrid post-quantum key exchange when the Control Plane detects that their Postgres uses OpenSSL 3.5 or later. In that case, the Control Plane sets `ssl_groups` to `X25519MLKEM768:X25519:prime256v1` by default, so clients without post-quantum support can still use `X25519` or `prime256v1`. To use different groups, set `ssl_groups` in `postgresql_conf`. On RHEL 9.7 or later hosts that use the systemd orchestrator, also enable the `PQ` crypto subpolicy so that Spock and other `libpq` clients use post-quantum key exchange.
+- Updated the Postgres images for the Swarm orchestrator to enable post-quantum cryptography in the system crypto policy, so that Spock and other clients in the container can use post-quantum key exchange. To use it, upgrade to the latest minor version for your Postgres major version: 16.16, 17.12, 18.7, or 19.0. Databases that already run one of these minor versions keep their current image, because the upgrade endpoint only offers newer minor versions. To move one of these databases to the new image, set `orchestrator_opts.swarm.image` in its spec to the matching `standard-2` image, for example `ghcr.io/pgedge/pgedge-postgres:18.7-spock5.0.15-standard-2`. While this override is set, the Control Plane uses it instead of the version manifest, so remove it when you upgrade to a later minor version.
+
 ## v1.0.0 - 2026-11-25
 
 ### Added

@@ -139,10 +139,10 @@ Once you accept the prompt, the make recipe will:
 
 - create a commit.
 - push the release branch to the origin.
-- create and push release-candidate tag, e.g. `v1.0.0-rc.1`.
+- create and push release-candidate tag, e.g. `v1.1.0-rc.1`.
 - print out a link to open a PR for the release branch.
 
-The new `v1.0.0-rc.1` tag will trigger a release build in CircleCI. The release
+The new `v1.1.0-rc.1` tag will trigger a release build in CircleCI. The release
 build will:
 
 - create a new GitHub **draft** release with:
@@ -170,11 +170,11 @@ repository. The release is ready for quality assurance and testing.
 
 If we find bugs in the release, the fixes should be PR'd or pushed into the
 release branch. Then, we must create a new release candidate by creating and
-pushing a new tag with an incremented `rc` number, e.g.: `v1.0.0-rc.2`.
+pushing a new tag with an incremented `rc` number, e.g.: `v1.1.0-rc.2`.
 
 Once we're confident that the release is ready, a reviewer must approve the
 release PR, and then we can merge it.
 
 Merging the release PR will trigger a GitHub workflow to create the release tag,
-for example, `v1.0.0`. This new tag will trigger the same build process
+for example, `v1.1.0`. This new tag will trigger the same build process
 described above; GitHub routes GA releases to the `staging` channel.

@@ -1,3 +1,0 @@
-kind: Changed
-body: Creating or updating a database that uses a host that has stopped responding now fails right away with an `invalid_input` error that names the host. Previously, the request failed only after a 5-minute timeout.
-time: 2026-11-30T00:00:00.000000+00:00
