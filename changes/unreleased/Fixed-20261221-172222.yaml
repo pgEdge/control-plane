@@ -1,0 +1,3 @@
+kind: Fixed
+body: Fixed scheduled backups that were skipped with "context canceled". Some jobs failed on every run while the scheduler leader was the host that created them, while other jobs in the same database still ran. Restarting the Control Plane only helped until the jobs were created again.
+time: 2026-12-21T17:22:22.000000+05:00
