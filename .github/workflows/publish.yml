@@ -7,17 +7,20 @@
 # published, downloads the signed packages from the release, and runs the
 # pgEdge publish pipeline (same building blocks as ai-kb / ai-dba-workbench /
 # anonymizer):
-#   determine-repo-type → push-dnf → push-apt → publish-manifest (+ Slack)
+#   determine-repo-type → push-dnf / push-zypper-rpm / push-apt (one job per
+#   OS) → test-zypper-rpm → publish-manifest (+ Slack)
 #
 # It does NOT build anything. Differences from the in-repo repos:
 #   * packages come from the published release (gh release download), not a
 #     same-run build artifact;
 #   * no pgedge-detect-build-matrix (that needs a component dir with common.sh)
-#     — the per-distro lists are derived from the downloaded filenames and the
-#     dnf_ts/apt_ts timestamps are generated inline.
+#     — the per-OS matrices and cells are derived from the release asset names
+#     and the dnf/apt/zypper timestamps are generated once, in
+#     determine-repo-type.
 #
-# RPMs are already signed in CircleCI; DEBs are signed at the apt repo here
-# (reprepro, DEB key). pgedge-dnf-repo-builder only runs createrepo_c.
+# RPMs (EL and SLES) are already signed in CircleCI; DEBs are signed at the apt
+# repo here (reprepro, DEB key). pgedge-dnf-repo-builder runs createrepo_c and,
+# for SLES, signs repomd.xml (zypper checks it).
 #
 # -------------------------------------------------------------------------
 
@@ -40,8 +43,9 @@ env:
 
 jobs:
     # =========================================================================
-    # Tag parsing → (repo_type, version, buildnum). parse-release-tag reads
-    # GITHUB_REF_NAME (the release tag) — no simulate_tag, so simulated=false.
+    # Tag parsing → (repo_type, version, buildnum), then the publish plan from
+    # the release assets. parse-release-tag reads GITHUB_REF_NAME (the release
+    # tag) — no simulate_tag, so simulated=false.
     # =========================================================================
     determine-repo-type:
         name: Determine repo routing
@@ -52,21 +56,35 @@ jobs:
             component-buildnum: ${{ steps.parse.outputs.buildnum }}
             effective-tag:      ${{ steps.parse.outputs.effective_tag }}
             simulated:          ${{ steps.parse.outputs.simulated }}
+            has_rpm:            ${{ steps.plan.outputs.has_rpm }}
+            has_deb:            ${{ steps.plan.outputs.has_deb }}
+            has_sles:           ${{ steps.plan.outputs.has_sles }}
+            dnf_push_matrix:    ${{ steps.plan.outputs.dnf_push_matrix }}
+            apt_push_matrix:    ${{ steps.plan.outputs.apt_push_matrix }}
+            zypper_push_matrix: ${{ steps.plan.outputs.zypper_push_matrix }}
+            zypper_test_matrix: ${{ steps.plan.outputs.zypper_test_matrix }}
+            dnf_ts:             ${{ steps.plan.outputs.dnf_ts }}
+            apt_ts:             ${{ steps.plan.outputs.apt_ts }}
+            zypper_ts:          ${{ steps.plan.outputs.zypper_ts }}
+            dnf_cells:          ${{ steps.plan.outputs.dnf_cells }}
+            apt_cells:          ${{ steps.plan.outputs.apt_cells }}
+            zypper_cells:       ${{ steps.plan.outputs.zypper_cells }}
         steps:
-            - name: Checkout pgedge-parse-release-tag
+            - name: Checkout pgedge-parse-release-tag (pinned)
               env:
                   TOKEN: ${{ secrets.PGEDGE_BUILDER_TOKEN }}
               run: |
                   set -euo pipefail
                   mkdir -p .github/actions
-                  # Pass the token via a transient auth header (kept out of the
-                  # remote URL) and drop .git after clone, so the credential does
-                  # not persist in the workspace for later steps to read.
+                  # Pinned to a reviewed commit. Token via a transient auth
+                  # header (kept out of .git/config); .git dropped afterwards.
                   auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
-                  git -c "http.extraheader=${auth}" clone --depth 1 \
-                      "https://github.com/pgEdge/pgedge-parse-release-tag.git" \
-                      ".github/actions/pgedge-parse-release-tag"
-                  rm -rf ".github/actions/pgedge-parse-release-tag/.git"
+                  d=.github/actions/pgedge-parse-release-tag
+                  git init -q "$d"
+                  git -C "$d" -c "http.extraheader=${auth}" fetch -q --depth 1 \
+                      https://github.com/pgEdge/pgedge-parse-release-tag.git b3d5a85e5667005a3435d5b8cfa953adafff4e60
+                  git -C "$d" checkout -q --detach FETCH_HEAD
+                  rm -rf "$d/.git"
             - name: Parse release tag
               id: parse
               uses: ./.github/actions/pgedge-parse-release-tag
@@ -88,134 +106,408 @@ jobs:
                   esac
                   echo "repo_type=$repo_type" >> "$GITHUB_OUTPUT"
                   echo "Routed suffix '$SUFFIX' → repo_type=$repo_type"
-
-    # =========================================================================
-    # Push RPMs → dnf.pgedge.com (createrepo_c + S3 + CloudFront). RPMs are
-    # already signed in CircleCI; this job adds no GPG key.
-    # =========================================================================
-    push-dnf:
-        name: Push DNF (all EL majors × archs, batched)
-        needs: [determine-repo-type]
-        if: needs.determine-repo-type.result == 'success'
-        runs-on: ubuntu-latest
-        concurrency:
-            group: dnf-push-${{ needs.determine-repo-type.outputs.repo-type }}
-            cancel-in-progress: false
-        outputs:
-            timestamp: ${{ steps.ts.outputs.dnf_ts }}
-            cells:     ${{ steps.targets.outputs.cells }}
-            backups:   ${{ steps.targets.outputs.backups }}
-        env:
-            REPO_TYPE:         ${{ needs.determine-repo-type.outputs.repo-type }}
-            COMPONENT_VERSION: ${{ needs.determine-repo-type.outputs.component-version }}
-            COMPONENT_NAME:    ${{ github.event.repository.name }}
-        steps:
-            - name: Timestamp
-              id: ts
-              run: echo "dnf_ts=$(date -u +'%Y%m%d-%H%M%S')" >> "$GITHUB_OUTPUT"
-            - name: Download RPMs from the release
+            - name: List the release assets
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
                   set -euo pipefail
-                  mkdir -p rpm-dl
-                  gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.rpm' --dir rpm-dl
-                  ls -la rpm-dl
-            - name: Organize RPMs by EL major + build targets/cells
-              id: targets
+                  gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' > assets.txt
+                  cat assets.txt
+            - name: Plan the per-OS pushes, cells and timestamps
+              id: plan
               env:
-                  DNF_TS: ${{ steps.ts.outputs.dnf_ts }}
+                  REPO_TYPE:         ${{ steps.route.outputs.repo_type }}
+                  COMPONENT_VERSION: ${{ steps.parse.outputs.version }}
+                  COMPONENT_NAME:    ${{ github.event.repository.name }}
+                  ASSETS:            assets.txt
               run: |
                   set -euo pipefail
-                  push='[]'; backups='[]'; cells='[]'
-                  # Group the downloaded rpms by their .elN. dist tag.
-                  for el in $(ls rpm-dl/*.rpm | grep -oE 'el[0-9]+' | sort -u); do
-                      osv="${el#el}"; dest="rpms-${el}"; mkdir -p "$dest"
-                      mv rpm-dl/*."${el}".*.rpm "$dest"/
-                      echo "EL${osv}: $(ls "$dest" | wc -l) rpms"
-                      push="$(jq -c --arg v "$osv" --arg d "$dest" '. + [{"os-version":$v,"rpm-dir":$d}]' <<<"$push")"
-                      backups="$(jq -c --arg v "$osv" --arg d "$dest" '. + [{"os-version":$v,"output-dir":$d}]' <<<"$backups")"
-                      bp="${REPO_TYPE}/${COMPONENT_NAME}/${COMPONENT_VERSION}/${DNF_TS}/dnf/${osv}/"
-                      for f in "$dest"/*.rpm; do
-                          arch="$(basename "$f" | sed -E 's/.*\.([^.]+)\.rpm$/\1/')"
-                          cells="$(jq -c --arg comp "$COMPONENT_NAME" --arg cv "$COMPONENT_VERSION" --arg img "almalinux:${osv}" --arg arch "$arch" --arg osv "$osv" --arg bp "$bp" --arg ts "$DNF_TS" --arg rt "$REPO_TYPE" \
-                              '. + [{family:"rpm",component:$comp,component_version:$cv,image:$img,arch:$arch,os_version:$osv,backup_path:$bp,timestamp:$ts,repo_type:$rt}]' <<<"$cells")"
-                      done
-                  done
-                  rm -rf rpm-dl
-                  if [ "$(jq 'length' <<<"$push")" -eq 0 ]; then
+                  # One timestamp per family for the whole run: matrix job
+                  # outputs are last-writer-wins, so the manifest reads these.
+                  ts="$(date -u +'%Y%m%d-%H%M%S')"
+                  dnf_cells='[]'; apt_cells='[]'; zypper_cells='[]'; ztest='[]'
+                  while IFS= read -r n; do
+                      case "$n" in *.src.rpm) continue ;; esac
+                      if [[ "$n" =~ \.el([0-9]+)\.([a-z0-9_]+)\.rpm$ ]]; then
+                          osv="${BASH_REMATCH[1]}"; arch="${BASH_REMATCH[2]}"
+                          bp="${REPO_TYPE}/${COMPONENT_NAME}/${COMPONENT_VERSION}/${ts}/dnf/${osv}/"
+                          dnf_cells="$(jq -c --arg comp "$COMPONENT_NAME" --arg cv "$COMPONENT_VERSION" --arg img "almalinux:${osv}" --arg arch "$arch" --arg osv "$osv" --arg bp "$bp" --arg ts "$ts" --arg rt "$REPO_TYPE" \
+                              '. + [{family:"rpm",component:$comp,component_version:$cv,image:$img,arch:$arch,os_version:$osv,backup_path:$bp,timestamp:$ts,repo_type:$rt}]' <<<"$dnf_cells")"
+                      elif [[ "$n" =~ \.sles([0-9]+)\.([a-z0-9_]+)\.rpm$ ]]; then
+                          major="${BASH_REMATCH[1]}"; arch="${BASH_REMATCH[2]}"
+                          # SLES major → the BCI service pack the install test uses.
+                          case "$major" in
+                              15) sp=15.7 ;;
+                              *) echo "::error::no SLES service pack known for sles${major} ($n)"; exit 1 ;;
+                          esac
+                          bp="${REPO_TYPE}/${COMPONENT_NAME}/${COMPONENT_VERSION}/${ts}/zypper/${major}/"
+                          zypper_cells="$(jq -c --arg comp "$COMPONENT_NAME" --arg cv "$COMPONENT_VERSION" --arg img "registry.suse.com/bci/bci-base:${sp}" --arg arch "$arch" --arg osv "sles-${major}" --arg bp "$bp" --arg ts "$ts" --arg rt "$REPO_TYPE" \
+                              '. + [{family:"rpm",component:$comp,component_version:$cv,image:$img,arch:$arch,os_version:$osv,backup_path:$bp,timestamp:$ts,repo_type:$rt}]' <<<"$zypper_cells")"
+                          case "$arch" in
+                              x86_64)  ztest="$(jq -c --arg v "$major" --arg sp "$sp" '. + [{os_version:$v,sp:$sp,arch:"amd64"}]' <<<"$ztest")" ;;
+                              aarch64) ztest="$(jq -c --arg v "$major" --arg sp "$sp" '. + [{os_version:$v,sp:$sp,arch:"arm64"}]' <<<"$ztest")" ;;
+                          esac
+                      elif [[ "$n" =~ -[0-9]+\.([a-z]+)_([a-z0-9]+)\.deb$ ]]; then
+                          code="${BASH_REMATCH[1]}"; arch="${BASH_REMATCH[2]}"
+                          case "$code" in
+                              jammy|noble|resolute)       image="ubuntu:${code}" ;;
+                              bullseye|bookworm|trixie)   image="debian:${code}" ;;
+                              *) echo "::error::unknown codename '${code}' ($n)"; exit 1 ;;
+                          esac
+                          bp="${REPO_TYPE}/${COMPONENT_NAME}/${COMPONENT_VERSION}/${ts}/apt/${code}/"
+                          apt_cells="$(jq -c --arg comp "$COMPONENT_NAME" --arg cv "$COMPONENT_VERSION" --arg img "$image" --arg arch "$arch" --arg distro "$code" --arg bp "$bp" --arg ts "$ts" --arg rt "$REPO_TYPE" \
+                              '. + [{family:"deb",component:$comp,component_version:$cv,image:$img,arch:$arch,distro:$distro,backup_path:$bp,timestamp:$ts,repo_type:$rt}]' <<<"$apt_cells")"
+                      fi
+                  done < "$ASSETS"
+                  dnf_cells="$(jq -c 'unique_by([.os_version, .arch])' <<<"$dnf_cells")"
+                  apt_cells="$(jq -c 'unique_by([.distro, .arch])' <<<"$apt_cells")"
+                  zypper_cells="$(jq -c 'unique_by([.os_version, .arch])' <<<"$zypper_cells")"
+                  ztest="$(jq -c 'unique' <<<"$ztest")"
+                  # EL and DEB packages are required, as before; SLES is optional
+                  # (releases made before the sles15 nfpm entry have none).
+                  if [ "$(jq 'length' <<<"$dnf_cells")" -eq 0 ]; then
                       echo "::error::no RPM publish targets derived from the release assets (no *.rpm attached, or none matched the .elN. naming)"
                       exit 1
                   fi
-                  echo "push=$push"       >> "$GITHUB_OUTPUT"
-                  echo "backups=$backups" >> "$GITHUB_OUTPUT"
-                  echo "cells=$cells"     >> "$GITHUB_OUTPUT"
-            - name: Checkout pgEdge action repos @multi-target
+                  if [ "$(jq 'length' <<<"$apt_cells")" -eq 0 ]; then
+                      echo "::error::no DEB publish targets derived from the release assets (no *.deb attached, or none matched the -N.<codename>_<arch> naming)"
+                      exit 1
+                  fi
+                  has_sles=false; [ "$(jq 'length' <<<"$zypper_cells")" -gt 0 ] && has_sles=true
+                  {
+                      echo "has_rpm=true"
+                      echo "has_deb=true"
+                      echo "has_sles=${has_sles}"
+                      echo "dnf_push_matrix=$(jq -c '{include: (map(.os_version) | unique | map({os_version: .}))}' <<<"$dnf_cells")"
+                      echo "apt_push_matrix=$(jq -c '{include: (map({image, distro}) | unique)}' <<<"$apt_cells")"
+                      echo "zypper_push_matrix=$(jq -c '{include: (map(.os_version | ltrimstr("sles-")) | unique | map({os_version: .}))}' <<<"$zypper_cells")"
+                      echo "zypper_test_matrix=$(jq -c '{include: .}' <<<"$ztest")"
+                      echo "dnf_ts=${ts}"
+                      echo "apt_ts=${ts}"
+                      echo "zypper_ts=${ts}"
+                      echo "dnf_cells=${dnf_cells}"
+                      echo "apt_cells=${apt_cells}"
+                      echo "zypper_cells=${zypper_cells}"
+                  } >> "$GITHUB_OUTPUT"
+                  echo "EL: $(jq -c 'map(.os_version + "/" + .arch)' <<<"$dnf_cells")"
+                  echo "DEB: $(jq -c 'map(.distro + "/" + .arch)' <<<"$apt_cells")"
+                  echo "SLES: $(jq -c 'map(.os_version + "/" + .arch)' <<<"$zypper_cells")"
+
+    # =========================================================================
+    # Push RPMs → dnf.pgedge.com (createrepo_c + S3 + CloudFront), one job per
+    # EL major with all archs. RPMs are already signed in CircleCI.
+    # =========================================================================
+    push-dnf:
+        name: Push DNF (el${{ matrix.os_version }}, all archs)
+        needs: [determine-repo-type]
+        if: needs.determine-repo-type.result == 'success' && needs.determine-repo-type.outputs.has_rpm == 'true'
+        runs-on: ubuntu-latest
+        # Per EL major: matrix jobs sharing one group would get cancelled.
+        concurrency:
+            group: dnf-push-${{ needs.determine-repo-type.outputs.repo-type }}-el${{ matrix.os_version }}
+            cancel-in-progress: false
+        strategy:
+            fail-fast: false
+            matrix: ${{ fromJSON(needs.determine-repo-type.outputs.dnf_push_matrix) }}
+        env:
+            REPO_TYPE:         ${{ needs.determine-repo-type.outputs.repo-type }}
+            COMPONENT_VERSION: ${{ needs.determine-repo-type.outputs.component-version }}
+            COMPONENT_NAME:    ${{ github.event.repository.name }}
+            DEST:              rpms-el${{ matrix.os_version }}
+        steps:
+            - name: Download the el${{ matrix.os_version }} RPMs from the release
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  OSV:      ${{ matrix.os_version }}
+              run: |
+                  set -euo pipefail
+                  mkdir -p "$DEST"
+                  gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "*.el${OSV}.*.rpm" --dir "$DEST"
+                  rm -f "$DEST"/*.src.rpm
+                  n=$(find "$DEST" -name '*.rpm' | wc -l)
+                  echo "RPMs: $n"; ls -l "$DEST"
+                  [ "$n" -gt 0 ] || { echo "::error::No RPMs for el${OSV}"; exit 1; }
+            - name: Checkout pgEdge action repos (pinned)
               env:
                   TOKEN: ${{ secrets.PGEDGE_BUILDER_TOKEN }}
               run: |
                   set -euo pipefail
                   mkdir -p .github/actions
-                  # Token via transient auth header; drop .git after clone so the
-                  # credential does not persist in the workspace.
+                  # Pinned to reviewed main commits: a branch can move under us.
+                  # Token via a transient auth header; .git dropped afterwards.
                   auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
-                  for repo in pgedge-dnf-repo-builder pgedge-backup-artifacts; do
-                      git -c "http.extraheader=${auth}" clone --depth 1 --branch multi-target \
-                          "https://github.com/pgEdge/${repo}.git" ".github/actions/${repo}"
-                      rm -rf ".github/actions/${repo}/.git"
-                  done
-            - name: Push RPMs to yum repo (all EL majors batched)
+                  pin() {
+                      git init -q ".github/actions/$1"
+                      git -C ".github/actions/$1" -c "http.extraheader=${auth}" fetch -q --depth 1 \
+                          "https://github.com/pgEdge/$1.git" "$2"
+                      git -C ".github/actions/$1" checkout -q --detach FETCH_HEAD
+                      rm -rf ".github/actions/$1/.git"
+                  }
+                  pin pgedge-dnf-repo-builder 5d965ef7d8648daae7421abadaca7e4f3c0fcac5
+                  pin pgedge-backup-artifacts 3ec7145dd9542623db72350686fc59d4756b2545
+            - name: Push RPMs to the dnf repo (el${{ matrix.os_version }})
               uses: ./.github/actions/pgedge-dnf-repo-builder
               with:
                   s3-bucket: ${{ secrets.S3_BUCKET_NAME }}
                   cf-distribution: ${{ secrets.CLOUDFRONT_DISTRIBUTION }}
                   repo-type: ${{ env.REPO_TYPE }}
-                  targets: ${{ steps.targets.outputs.push }}
+                  os-version: ${{ matrix.os_version }}
+                  rpm-dir: ${{ env.DEST }}
+                  # Lock _dnf_lock/<tier>/ (the default prefix).
                   lock-bucket: ${{ secrets.S3_BACKUP_BUCKET_NAME }}
                   aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
                   aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-            - name: Back up RPMs to S3 (all EL majors batched)
+            - name: Back up RPMs to S3 (el${{ matrix.os_version }})
               uses: ./.github/actions/pgedge-backup-artifacts
               with:
                   s3-backup-bucket: ${{ secrets.S3_BACKUP_BUCKET_NAME }}
                   repo-type: ${{ env.REPO_TYPE }}
+                  os-version: ${{ matrix.os_version }}
+                  output-dir: ${{ env.DEST }}
                   component-name: ${{ env.COMPONENT_NAME }}
                   component-version: ${{ env.COMPONENT_VERSION }}
-                  timestamp: ${{ steps.ts.outputs.dnf_ts }}
-                  targets: ${{ steps.targets.outputs.backups }}
+                  timestamp: ${{ needs.determine-repo-type.outputs.dnf_ts }}
                   aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
                   aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
 
     # =========================================================================
-    # Push DEBs → apt.pgedge.com (reprepro signs the repo with the DEB key).
+    # Push SLES RPMs → zypper.pgedge.com, one job per SLES major with all
+    # archs. Same builder as dnf, on its own bucket and lock, with signed
+    # repository metadata.
     # =========================================================================
-    push-apt:
-        name: Push APT (all distros × archs, batched)
+    push-zypper-rpm:
+        name: Push SLES ${{ matrix.os_version }} (all archs)
         needs: [determine-repo-type]
-        if: needs.determine-repo-type.result == 'success'
+        if: needs.determine-repo-type.result == 'success' && needs.determine-repo-type.outputs.has_sles == 'true'
         runs-on: ubuntu-latest
         concurrency:
-            group: apt-push-${{ needs.determine-repo-type.outputs.repo-type }}
+            group: zypper-push-${{ needs.determine-repo-type.outputs.repo-type }}-sles-${{ matrix.os_version }}
             cancel-in-progress: false
-        outputs:
-            timestamp: ${{ steps.ts.outputs.apt_ts }}
-            cells:     ${{ steps.targets.outputs.cells }}
-            backups:   ${{ steps.targets.outputs.backups }}
+        strategy:
+            fail-fast: false
+            matrix: ${{ fromJSON(needs.determine-repo-type.outputs.zypper_push_matrix) }}
         env:
             REPO_TYPE:         ${{ needs.determine-repo-type.outputs.repo-type }}
             COMPONENT_VERSION: ${{ needs.determine-repo-type.outputs.component-version }}
             COMPONENT_NAME:    ${{ github.event.repository.name }}
+            DEST:              sles-rpms
         steps:
-            - name: Timestamp
-              id: ts
-              run: echo "apt_ts=$(date -u +'%Y%m%d-%H%M%S')" >> "$GITHUB_OUTPUT"
-            - name: Download DEBs from the release
+            - name: Check the SLES repo secrets
+              env:
+                  ZYPPER_S3_BUCKET_NAME:          ${{ secrets.ZYPPER_S3_BUCKET_NAME }}
+                  ZYPPER_CLOUDFRONT_DISTRIBUTION: ${{ secrets.ZYPPER_CLOUDFRONT_DISTRIBUTION }}
+                  GPG_FIPS_RPM_PRIVATE_KEY:       ${{ secrets.GPG_FIPS_RPM_PRIVATE_KEY }}
+              run: |
+                  missing=0
+                  for v in ZYPPER_S3_BUCKET_NAME ZYPPER_CLOUDFRONT_DISTRIBUTION GPG_FIPS_RPM_PRIVATE_KEY; do
+                      if [ -z "${!v}" ]; then echo "::error::Secret $v is not set"; missing=1; fi
+                  done
+                  exit $missing
+            - name: Download the SLES ${{ matrix.os_version }} RPMs from the release
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  MAJOR:    ${{ matrix.os_version }}
               run: |
                   set -euo pipefail
-                  mkdir -p deb-dl
-                  gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.deb' --dir deb-dl
+                  mkdir -p "$DEST"
+                  gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "*.sles${MAJOR}.*.rpm" --dir "$DEST"
+                  rm -f "$DEST"/*.src.rpm
+                  n=$(find "$DEST" -name '*.rpm' | wc -l)
+                  echo "RPMs: $n"; ls -l "$DEST"
+                  [ "$n" -gt 0 ] || { echo "::error::No RPMs for sles${MAJOR}"; exit 1; }
+            - name: Checkout pgEdge action repos (pinned)
+              env:
+                  TOKEN: ${{ secrets.PGEDGE_BUILDER_TOKEN }}
+              run: |
+                  set -euo pipefail
+                  mkdir -p .github/actions
+                  # Pinned to reviewed main commits: a branch can move under us.
+                  # Token via a transient auth header; .git dropped afterwards.
+                  auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+                  pin() {
+                      git init -q ".github/actions/$1"
+                      git -C ".github/actions/$1" -c "http.extraheader=${auth}" fetch -q --depth 1 \
+                          "https://github.com/pgEdge/$1.git" "$2"
+                      git -C ".github/actions/$1" checkout -q --detach FETCH_HEAD
+                      rm -rf ".github/actions/$1/.git"
+                  }
+                  pin pgedge-dnf-repo-builder 5d965ef7d8648daae7421abadaca7e4f3c0fcac5
+                  pin pgedge-backup-artifacts 3ec7145dd9542623db72350686fc59d4756b2545
+            - name: Push RPMs to the SLES repo (signed metadata)
+              uses: ./.github/actions/pgedge-dnf-repo-builder
+              with:
+                  s3-bucket: ${{ secrets.ZYPPER_S3_BUCKET_NAME }}
+                  cf-distribution: ${{ secrets.ZYPPER_CLOUDFRONT_DISTRIBUTION }}
+                  repo-type: ${{ env.REPO_TYPE }}
+                  os-version: sles-${{ matrix.os_version }}
+                  rpm-dir: ${{ env.DEST }}
+                  aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+                  aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+                  # Never drop: the default is the EL lock, _dnf_lock.
+                  lock-bucket: ${{ secrets.S3_BACKUP_BUCKET_NAME }}
+                  lock-prefix: _zypper_lock
+                  sign-repo-metadata: 'true'
+                  repo-signing-key: ${{ secrets.GPG_FIPS_RPM_PRIVATE_KEY }}
+            - name: Back up RPMs to S3 (under zypper/<N>/)
+              uses: ./.github/actions/pgedge-backup-artifacts
+              with:
+                  s3-backup-bucket: ${{ secrets.S3_BACKUP_BUCKET_NAME }}
+                  repo-type: ${{ env.REPO_TYPE }}
+                  os-version: ${{ matrix.os_version }}
+                  output-dir: ${{ env.DEST }}
+                  component-name: ${{ env.COMPONENT_NAME }}
+                  component-version: ${{ env.COMPONENT_VERSION }}
+                  timestamp: ${{ needs.determine-repo-type.outputs.zypper_ts }}
+                  aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+                  aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+
+    # =========================================================================
+    # SLES install test: this release's exact package from <repo_type>/sles-<N>,
+    # set up as a customer would, then the service's start-up checks.
+    # =========================================================================
+    test-zypper-rpm:
+        name: Test SLES install (sles${{ matrix.os_version }} ${{ matrix.arch }})
+        needs: [determine-repo-type, push-zypper-rpm]
+        if: always() && needs.push-zypper-rpm.result == 'success'
+        runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+        strategy:
+            fail-fast: false
+            matrix: ${{ fromJSON(needs.determine-repo-type.outputs.zypper_test_matrix) }}
+        steps:
+            - name: Download this cell's RPM from the release
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  MAJOR:    ${{ matrix.os_version }}
+                  RPMARCH:  ${{ matrix.arch == 'arm64' && 'aarch64' || 'x86_64' }}
+              run: |
+                  set -euo pipefail
+                  mkdir -p cell-rpms
+                  gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "*.sles${MAJOR}.${RPMARCH}.rpm" --dir cell-rpms
+                  ls -l cell-rpms
+            - name: Install from ${{ needs.determine-repo-type.outputs.repo-type }}/sles-${{ matrix.os_version }} and verify
+              env:
+                  IMAGE:  registry.suse.com/bci/bci-base:${{ matrix.sp }}
+                  ARCH:   ${{ matrix.arch }}
+                  TARGET: ${{ needs.determine-repo-type.outputs.repo-type }}
+                  ZYPPER_HOST: zypper.pgedge.com
+                  PGEDGE_REPO_CLIENT_CRT: ${{ secrets.PGEDGE_REPO_CLIENT_CRT }}
+                  PGEDGE_REPO_CLIENT_KEY: ${{ secrets.PGEDGE_REPO_CLIENT_KEY }}
+              run: |
+                  set -euo pipefail
+                  docker run --rm --platform="linux/${ARCH}" \
+                      -e TARGET -e ZYPPER_HOST \
+                      -e PGEDGE_REPO_CLIENT_CRT -e PGEDGE_REPO_CLIENT_KEY \
+                      -v "$PWD/cell-rpms:/rpms:ro" \
+                      "$IMAGE" bash -c '
+                          set -euo pipefail
+
+                          echo "::group::Install the repo client certificate"
+                          install -d -m 0755 /etc/pki/pgedge
+                          printf "%s\n" "$PGEDGE_REPO_CLIENT_CRT" > /etc/pki/pgedge/client.crt
+                          (umask 077; printf "%s\n" "$PGEDGE_REPO_CLIENT_KEY" > /etc/pki/pgedge/client.key)
+                          chmod 0644 /etc/pki/pgedge/client.crt
+                          echo "::endgroup::"
+
+                          echo "::group::Refresh the SUSE repositories"
+                          zypper -n --gpg-auto-import-keys refresh
+                          echo "::endgroup::"
+
+                          echo "::group::Configure pgEdge repo (${TARGET})"
+                          # Bootstrapped from downloads.pgedge.com (not gated).
+                          rpm --import https://downloads.pgedge.com/keys/dnf/pgedge-rsa.pub
+                          zypper -n install -y https://downloads.pgedge.com/slesrpm/pgedge-release-latest.noarch.rpm
+                          sed -i "s|//${ZYPPER_HOST}/release/|//${ZYPPER_HOST}/${TARGET}/|" /etc/zypp/repos.d/pgedge.repo
+                          pgedge-subscription-manager install \
+                              /etc/pki/pgedge/client.crt /etc/pki/pgedge/client.key --force
+                          # Enable only repos that serve metadata.
+                          enabled=()
+                          for name in pgedge pgedge-noarch; do
+                              url=$(awk -v s="[$name]" "\$0 == s { f = 1; next } /^\\[/ { f = 0 }
+                                      f && sub(/^baseurl=/, \"\") { sub(/\\?.*/, \"\"); print; exit }" \
+                                      /etc/zypp/repos.d/pgedge.repo)
+                              if [ -n "$url" ] &&
+                                 curl -fsS -o /dev/null --cert /etc/pki/pgedge/client.crt \
+                                   --key /etc/pki/pgedge/client.key "${url%/}/repodata/repomd.xml"; then
+                                  enabled+=("$name")
+                              else
+                                  echo "$name: ${url:-no baseurl} serves no metadata; disabling it"
+                                  zypper -n modifyrepo --disable "$name"
+                              fi
+                          done
+                          if [ ${#enabled[@]} -eq 0 ]; then
+                              echo "::error::No pgEdge repository serves metadata for ${TARGET}"; exit 1
+                          fi
+                          echo "::endgroup::"
+
+                          echo "::group::Refresh the pgEdge repositories (fails unless repomd.xml.asc verifies)"
+                          zypper -n refresh "${enabled[@]}"
+                          echo "::endgroup::"
+
+                          caps=(); want=()
+                          for f in /rpms/*.rpm; do
+                              caps+=("$(rpm -qp --nosignature --qf "%{NAME}.%{ARCH}=%{EPOCHNUM}:%{VERSION}-%{RELEASE}" "$f")")
+                              want+=("$(rpm -qp --nosignature --qf "%{NAME} %{EPOCHNUM}:%{VERSION}-%{RELEASE}.%{ARCH}" "$f")")
+                          done
+                          [ ${#caps[@]} -gt 0 ] || { echo "::error::No RPM to install"; exit 1; }
+                          echo "::group::Install"
+                          printf "  %s\n" "${caps[@]}"
+                          zypper -n install -y "${caps[@]}"
+                          echo "::endgroup::"
+
+                          echo "::group::Verify"
+                          bad=0
+                          for w in "${want[@]}"; do
+                              n=${w%% *}
+                              got=$(rpm -q --qf "%{NAME} %{EPOCHNUM}:%{VERSION}-%{RELEASE}.%{ARCH}\n" "$n" 2>/dev/null || true)
+                              if printf "%s\n" "$got" | grep -qxF -- "$w"; then
+                                  echo "  OK $w ($(rpm -q --qf "%{RSAHEADER:pgpsig}" "$n"))"
+                              else
+                                  echo "::error::expected $w, installed: ${got:-nothing}"; bad=$((bad + 1))
+                              fi
+                          done
+                          [ $bad -eq 0 ] || exit 1
+                          rpm -V pgedge-control-plane
+                          pgedge-control-plane version
+                          # The packaged config, unchanged: start-up must detect
+                          # the OS family (suse) and reach "server ready".
+                          timeout 20 pgedge-control-plane run -c /etc/pgedge-control-plane/config.json > /tmp/run.log 2>&1 || true
+                          if grep -q "\"server ready\"" /tmp/run.log; then
+                              echo "  control plane started with the packaged config"
+                          else
+                              cat /tmp/run.log; echo "::error::control plane did not start"; exit 1
+                          fi
+                          echo "::endgroup::"
+                      '
+
+    # =========================================================================
+    # Push DEBs → apt.pgedge.com (reprepro signs the repo with the DEB key),
+    # one job per distro with all archs.
+    # =========================================================================
+    push-apt:
+        name: Push APT (${{ matrix.distro }}, all archs)
+        needs: [determine-repo-type]
+        if: needs.determine-repo-type.result == 'success' && needs.determine-repo-type.outputs.has_deb == 'true'
+        runs-on: ubuntu-latest
+        concurrency:
+            group: apt-push-${{ needs.determine-repo-type.outputs.repo-type }}-${{ matrix.distro }}
+            cancel-in-progress: false
+        strategy:
+            fail-fast: false
+            matrix: ${{ fromJSON(needs.determine-repo-type.outputs.apt_push_matrix) }}
+        env:
+            REPO_TYPE:         ${{ needs.determine-repo-type.outputs.repo-type }}
+            COMPONENT_VERSION: ${{ needs.determine-repo-type.outputs.component-version }}
+            COMPONENT_NAME:    ${{ github.event.repository.name }}
+            DEST:              debs-${{ matrix.distro }}
+        steps:
+            - name: Download the ${{ matrix.distro }} DEBs from the release
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  CODE:     ${{ matrix.distro }}
+              run: |
+                  set -euo pipefail
+                  mkdir -p "$DEST"
+                  gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "*.${CODE}_*.deb" --dir "$DEST"
                   # GitHub Releases sanitizes '~' to '.' in asset filenames on
                   # upload, so a pre-release deb built as '...~rc1-1...' comes
                   # back from the release as '...\.rc1-1...'. reprepro pools
@@ -229,12 +521,12 @@ jobs:
                   # reprepro uses), so the download name matches the pool name
                   # again. This reads metadata and renames only — package bytes
                   # are never touched — and is a no-op for GA releases (no '~').
-                  for f in deb-dl/*.deb; do
+                  for f in "$DEST"/*.deb; do
                       pkg="$(dpkg-deb -f "$f" Package)"
                       ver="$(dpkg-deb -f "$f" Version)"
                       arch="$(dpkg-deb -f "$f" Architecture)"
                       ver="${ver##*:}"   # drop any epoch, matching reprepro's pool naming
-                      canonical="deb-dl/${pkg}_${ver}_${arch}.deb"
+                      canonical="$DEST/${pkg}_${ver}_${arch}.deb"
                       if [ "$f" != "$canonical" ]; then
                           # Refuse to clobber: if a distinct asset already
                           # occupies the canonical name, two debs share the same
@@ -248,75 +540,50 @@ jobs:
                           echo "Restored canonical name: $(basename "$f") -> $(basename "$canonical")"
                       fi
                   done
-                  ls -la deb-dl
-            - name: Organize DEBs by codename + build targets/cells
-              id: targets
-              env:
-                  APT_TS: ${{ steps.ts.outputs.apt_ts }}
-              run: |
-                  set -euo pipefail
-                  push='[]'; backups='[]'; cells='[]'
-                  # codename lives in the deb revision: ..._<ver>-1.<codename>_<arch>.deb
-                  for code in $(ls deb-dl/*.deb | sed -E 's/.*-1\.([a-z]+)_[a-z0-9]+\.deb$/\1/' | sort -u); do
-                      case "$code" in
-                          jammy|noble|resolute)       image="ubuntu:${code}" ;;
-                          bullseye|bookworm|trixie)   image="debian:${code}" ;;
-                          *) echo "::error::unknown codename '${code}'"; exit 1 ;;
-                      esac
-                      dest="debs-${code}"; mkdir -p "$dest"
-                      mv deb-dl/*-1."${code}"_*.deb "$dest"/
-                      echo "${code}: $(ls "$dest" | wc -l) debs"
-                      push="$(jq -c --arg n "$image" --arg d "$dest" '. + [{"os-name":$n,"deb-dir":$d}]' <<<"$push")"
-                      backups="$(jq -c --arg v "$code" --arg d "$dest" '. + [{"os-version":$v,"output-dir":$d}]' <<<"$backups")"
-                      bp="${REPO_TYPE}/${COMPONENT_NAME}/${COMPONENT_VERSION}/${APT_TS}/apt/${code}/"
-                      for f in "$dest"/*.deb; do
-                          arch="$(basename "$f" | sed -E 's/.*_([a-z0-9]+)\.deb$/\1/')"
-                          cells="$(jq -c --arg comp "$COMPONENT_NAME" --arg cv "$COMPONENT_VERSION" --arg img "$image" --arg arch "$arch" --arg distro "$code" --arg bp "$bp" --arg ts "$APT_TS" --arg rt "$REPO_TYPE" \
-                              '. + [{family:"deb",component:$comp,component_version:$cv,image:$img,arch:$arch,distro:$distro,backup_path:$bp,timestamp:$ts,repo_type:$rt}]' <<<"$cells")"
-                      done
-                  done
-                  rm -rf deb-dl
-                  if [ "$(jq 'length' <<<"$push")" -eq 0 ]; then
-                      echo "::error::no DEB publish targets derived from the release assets (no *.deb attached, or none matched the -1.<codename>_<arch> naming)"
-                      exit 1
-                  fi
-                  echo "push=$push"       >> "$GITHUB_OUTPUT"
-                  echo "backups=$backups" >> "$GITHUB_OUTPUT"
-                  echo "cells=$cells"     >> "$GITHUB_OUTPUT"
-            - name: Checkout pgEdge action repos @multi-target
+                  n=$(find "$DEST" -name '*.deb' | wc -l)
+                  echo "DEBs: $n"; ls -l "$DEST"
+                  [ "$n" -gt 0 ] || { echo "::error::No DEBs for ${CODE}"; exit 1; }
+            - name: Checkout pgEdge action repos (pinned)
               env:
                   TOKEN: ${{ secrets.PGEDGE_BUILDER_TOKEN }}
               run: |
                   set -euo pipefail
                   mkdir -p .github/actions
-                  # Token via transient auth header; drop .git after clone so the
-                  # credential does not persist in the workspace.
+                  # Pinned to reviewed main commits: a branch can move under us.
+                  # Token via a transient auth header; .git dropped afterwards.
                   auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
-                  for repo in pgedge-apt-repo-builder pgedge-backup-artifacts; do
-                      git -c "http.extraheader=${auth}" clone --depth 1 --branch multi-target \
-                          "https://github.com/pgEdge/${repo}.git" ".github/actions/${repo}"
-                      rm -rf ".github/actions/${repo}/.git"
-                  done
-            - name: Push DEBs to apt repo (all distros batched)
+                  pin() {
+                      git init -q ".github/actions/$1"
+                      git -C ".github/actions/$1" -c "http.extraheader=${auth}" fetch -q --depth 1 \
+                          "https://github.com/pgEdge/$1.git" "$2"
+                      git -C ".github/actions/$1" checkout -q --detach FETCH_HEAD
+                      rm -rf ".github/actions/$1/.git"
+                  }
+                  pin pgedge-apt-repo-builder 672c0629229f8c2c07af803cde71474256df1038
+                  pin pgedge-backup-artifacts 3ec7145dd9542623db72350686fc59d4756b2545
+            - name: Push DEBs to the apt repo (${{ matrix.distro }})
               uses: ./.github/actions/pgedge-apt-repo-builder
               with:
                   s3-bucket: ${{ secrets.APT_S3_BUCKET_NAME }}
                   cf-distribution: ${{ secrets.APT_CLOUDFRONT_DISTRIBUTION }}
                   repo-type: ${{ env.REPO_TYPE }}
-                  targets: ${{ steps.targets.outputs.push }}
+                  os-name: ${{ matrix.image }}
+                  deb-dir: ${{ env.DEST }}
+                  # Lock _apt_lock/<tier>/ (the default prefix).
                   lock-bucket: ${{ secrets.S3_BACKUP_BUCKET_NAME }}
                   gpg-private-key: ${{ secrets.GPG_FIPS_DEB_PRIVATE_KEY }}
                   aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
                   aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-            - name: Back up DEBs to S3 (all distros batched)
+            - name: Back up DEBs to S3 (${{ matrix.distro }})
               uses: ./.github/actions/pgedge-backup-artifacts
               with:
                   s3-backup-bucket: ${{ secrets.S3_BACKUP_BUCKET_NAME }}
                   repo-type: ${{ env.REPO_TYPE }}
+                  os-version: ${{ matrix.distro }}
+                  output-dir: ${{ env.DEST }}
                   component-name: ${{ env.COMPONENT_NAME }}
                   component-version: ${{ env.COMPONENT_VERSION }}
-                  timestamp: ${{ steps.ts.outputs.apt_ts }}
-                  targets: ${{ steps.targets.outputs.backups }}
+                  timestamp: ${{ needs.determine-repo-type.outputs.apt_ts }}
                   aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
                   aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
 
@@ -325,7 +592,7 @@ jobs:
     # =========================================================================
     publish-manifest:
         name: Publish aggregated backup manifest
-        needs: [determine-repo-type, push-dnf, push-apt]
+        needs: [determine-repo-type, push-dnf, push-apt, push-zypper-rpm, test-zypper-rpm]
         if: always() && needs.determine-repo-type.result == 'success'
         runs-on: ubuntu-latest
         env:
@@ -341,21 +608,25 @@ jobs:
             - name: Build manifest (with cells[] for qa-certify/promote)
               id: build_manifest
               env:
-                  REPO_TYPE:       ${{ needs.determine-repo-type.outputs.repo-type }}
-                  CV:              ${{ needs.determine-repo-type.outputs.component-version }}
-                  CBN:             ${{ needs.determine-repo-type.outputs.component-buildnum }}
-                  EFFECTIVE_TAG:   ${{ needs.determine-repo-type.outputs.effective-tag }}
-                  SIMULATED:       ${{ needs.determine-repo-type.outputs.simulated }}
-                  PUSH_DNF_RESULT: ${{ needs.push-dnf.result }}
-                  PUSH_APT_RESULT: ${{ needs.push-apt.result }}
-                  DNF_TS:          ${{ needs.push-dnf.outputs.timestamp }}
-                  APT_TS:          ${{ needs.push-apt.outputs.timestamp }}
-                  DNF_CELLS:       ${{ needs.push-dnf.outputs.cells }}
-                  APT_CELLS:       ${{ needs.push-apt.outputs.cells }}
+                  REPO_TYPE:          ${{ needs.determine-repo-type.outputs.repo-type }}
+                  CV:                 ${{ needs.determine-repo-type.outputs.component-version }}
+                  CBN:                ${{ needs.determine-repo-type.outputs.component-buildnum }}
+                  EFFECTIVE_TAG:      ${{ needs.determine-repo-type.outputs.effective-tag }}
+                  SIMULATED:          ${{ needs.determine-repo-type.outputs.simulated }}
+                  PUSH_DNF_RESULT:    ${{ needs.push-dnf.result }}
+                  PUSH_APT_RESULT:    ${{ needs.push-apt.result }}
+                  PUSH_ZYPPER_RESULT: ${{ needs.push-zypper-rpm.result }}
+                  DNF_TS:             ${{ needs.determine-repo-type.outputs.dnf_ts }}
+                  APT_TS:             ${{ needs.determine-repo-type.outputs.apt_ts }}
+                  ZYPPER_TS:          ${{ needs.determine-repo-type.outputs.zypper_ts }}
+                  DNF_CELLS:          ${{ needs.determine-repo-type.outputs.dnf_cells }}
+                  APT_CELLS:          ${{ needs.determine-repo-type.outputs.apt_cells }}
+                  ZYPPER_CELLS:       ${{ needs.determine-repo-type.outputs.zypper_cells }}
               run: |
                   set -euo pipefail
                   mkdir -p aggregated
-                  cells='[]'; dnf_backups='[]'; apt_backups='[]'
+                  # Cells and backups only for families whose push succeeded.
+                  cells='[]'; dnf_backups='[]'; apt_backups='[]'; zypper_backups='[]'
                   if [ "${PUSH_DNF_RESULT}" = "success" ] && [ -n "${DNF_CELLS:-}" ]; then
                       cells="$(jq -c --argjson a "$cells" --argjson b "${DNF_CELLS}" -n '$a + $b')"
                       dnf_backups="$(jq -c '[.[].backup_path] | unique' <<<"${DNF_CELLS}")"
@@ -364,60 +635,91 @@ jobs:
                       cells="$(jq -c --argjson a "$cells" --argjson b "${APT_CELLS}" -n '$a + $b')"
                       apt_backups="$(jq -c '[.[].backup_path] | unique' <<<"${APT_CELLS}")"
                   fi
+                  if [ "${PUSH_ZYPPER_RESULT}" = "success" ] && [ -n "${ZYPPER_CELLS:-}" ]; then
+                      cells="$(jq -c --argjson a "$cells" --argjson b "${ZYPPER_CELLS}" -n '$a + $b')"
+                      zypper_backups="$(jq -c '[.[].backup_path] | unique' <<<"${ZYPPER_CELLS}")"
+                  fi
                   jq -n \
                       --arg run_id "${GITHUB_RUN_ID}" --arg run_attempt "${GITHUB_RUN_ATTEMPT}" \
                       --arg repo "${GITHUB_REPOSITORY}" --arg tag "${EFFECTIVE_TAG}" \
                       --argjson simulated "${SIMULATED}" --arg commit_sha "${GITHUB_SHA}" \
                       --arg component_name "${COMPONENT_NAME}" --arg component_version "${CV}" \
                       --arg component_buildnum "${CBN}" --arg repo_type "${REPO_TYPE}" \
-                      --arg dnf_timestamp "${DNF_TS}" --arg apt_timestamp "${APT_TS}" \
-                      --arg push_dnf_outcome "${PUSH_DNF_RESULT}" --arg push_apt_outcome "${PUSH_APT_RESULT}" \
-                      --argjson dnf_backups "${dnf_backups}" --argjson apt_backups "${apt_backups}" \
+                      --arg dnf_timestamp "${DNF_TS}" --arg apt_timestamp "${APT_TS}" --arg zypper_timestamp "${ZYPPER_TS}" \
+                      --arg push_dnf_outcome "${PUSH_DNF_RESULT}" --arg push_apt_outcome "${PUSH_APT_RESULT}" --arg push_zypper_outcome "${PUSH_ZYPPER_RESULT}" \
+                      --argjson dnf_backups "${dnf_backups}" --argjson apt_backups "${apt_backups}" --argjson zypper_backups "${zypper_backups}" \
                       --argjson cells "${cells}" \
-                      '{run_id:$run_id, run_attempt:$run_attempt, repo:$repo, tag:$tag, simulated:$simulated, commit_sha:$commit_sha, component_name:$component_name, component_version:$component_version, component_buildnum:$component_buildnum, repo_type:$repo_type, inputs:{component:$component_name, component_version:$component_version, component_buildnum:$component_buildnum}, timestamps:{dnf:$dnf_timestamp, apt:$apt_timestamp}, push_results:{dnf:$push_dnf_outcome, apt:$push_apt_outcome}, backups:{dnf:$dnf_backups, apt:$apt_backups}, cells:$cells}' \
+                      '{run_id:$run_id, run_attempt:$run_attempt, repo:$repo, tag:$tag, simulated:$simulated, commit_sha:$commit_sha, component_name:$component_name, component_version:$component_version, component_buildnum:$component_buildnum, repo_type:$repo_type, inputs:{component:$component_name, component_version:$component_version, component_buildnum:$component_buildnum}, timestamps:{dnf:$dnf_timestamp, apt:$apt_timestamp, zypper:$zypper_timestamp}, push_results:{dnf:$push_dnf_outcome, apt:$push_apt_outcome, zypper:$push_zypper_outcome}, backups:{dnf:$dnf_backups, apt:$apt_backups, zypper:$zypper_backups}, cells:$cells}' \
                       > aggregated/manifest.json
                   cat aggregated/manifest.json
                   { echo "manifest_json<<__EOF__"; jq -c '.' aggregated/manifest.json; echo "__EOF__"; } >> "$GITHUB_OUTPUT"
-            - name: Checkout pgedge-build-publisher
+            - name: Checkout pgedge-build-publisher (pinned)
               env:
                   TOKEN: ${{ secrets.PGEDGE_BUILDER_TOKEN }}
               run: |
                   set -euo pipefail
                   mkdir -p .github/actions
-                  # Token via transient auth header; drop .git after clone so the
-                  # credential does not persist in the workspace.
+                  # Pinned to a reviewed commit. Token via a transient auth
+                  # header; .git dropped afterwards.
                   auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
-                  git -c "http.extraheader=${auth}" clone --depth 1 \
-                      "https://github.com/pgEdge/pgedge-build-publisher.git" \
-                      ".github/actions/pgedge-build-publisher"
-                  rm -rf ".github/actions/pgedge-build-publisher/.git"
+                  d=.github/actions/pgedge-build-publisher
+                  git init -q "$d"
+                  git -C "$d" -c "http.extraheader=${auth}" fetch -q --depth 1 \
+                      https://github.com/pgEdge/pgedge-build-publisher.git ab9728a167731264ab2273d326211de4a27b5c8a
+                  git -C "$d" checkout -q --detach FETCH_HEAD
+                  rm -rf "$d/.git"
             - name: Compose Slack fields
               id: compose_slack
               env:
-                  CV:              ${{ needs.determine-repo-type.outputs.component-version }}
-                  CBN:             ${{ needs.determine-repo-type.outputs.component-buildnum }}
-                  EFFECTIVE_TAG:   ${{ needs.determine-repo-type.outputs.effective-tag }}
-                  REPO_TYPE:       ${{ needs.determine-repo-type.outputs.repo-type }}
-                  PUSH_DNF_RESULT: ${{ needs.push-dnf.result }}
-                  PUSH_APT_RESULT: ${{ needs.push-apt.result }}
-                  ACTOR:           ${{ github.actor }}
-                  REPO_URL:        ${{ github.server_url }}/${{ github.repository }}
+                  CV:                 ${{ needs.determine-repo-type.outputs.component-version }}
+                  CBN:                ${{ needs.determine-repo-type.outputs.component-buildnum }}
+                  EFFECTIVE_TAG:      ${{ needs.determine-repo-type.outputs.effective-tag }}
+                  REPO_TYPE:          ${{ needs.determine-repo-type.outputs.repo-type }}
+                  PUSH_DNF_RESULT:    ${{ needs.push-dnf.result }}
+                  PUSH_APT_RESULT:    ${{ needs.push-apt.result }}
+                  PUSH_ZYPPER_RESULT: ${{ needs.push-zypper-rpm.result }}
+                  TEST_ZYPPER_RESULT: ${{ needs.test-zypper-rpm.result }}
+                  HAS_SLES:           ${{ needs.determine-repo-type.outputs.has_sles }}
+                  ACTOR:              ${{ github.actor }}
+                  REPO_URL:           ${{ github.server_url }}/${{ github.repository }}
               run: |
                   set -euo pipefail
                   unix_ts="$(date -u +%s)"; fallback_ts="$(date -u +'%Y-%m-%d %H:%M UTC')"
                   subject="${COMPONENT_NAME} <${REPO_URL}/releases/tag/${EFFECTIVE_TAG}|${EFFECTIVE_TAG}>"
+                  # SLES counts only when the release ships SLES packages.
+                  results=("${PUSH_DNF_RESULT}" "${PUSH_APT_RESULT}")
+                  [ "${HAS_SLES:-false}" = "true" ] && results+=("${PUSH_ZYPPER_RESULT}")
                   s=0; f=0; k=0
-                  for r in "${PUSH_DNF_RESULT}" "${PUSH_APT_RESULT}"; do
+                  for r in "${results[@]}"; do
                       case "$r" in success) s=$((s+1));; skipped) k=$((k+1));; *) f=$((f+1));; esac
                   done
                   total=$((s+f+k))
                   if [ "$f" -eq 0 ] && [ "$k" -eq 0 ]; then status="Success"; elif [ "$s" -gt 0 ]; then status="Partial"; elif [ "$k" -eq "$total" ]; then status="Skipped"; else status="Failed"; fi
+                  # A failed SLES install test makes it Partial.
+                  if [ "$status" = "Success" ] && [ "${HAS_SLES:-false}" = "true" ] && [ "${TEST_ZYPPER_RESULT}" = "failure" ]; then
+                      status="Partial"
+                  fi
                   archs="—"
                   if [ -f aggregated/manifest.json ]; then a=$(jq -r '(.cells // []) | map(.arch) | unique | join(", ")' aggregated/manifest.json); [ -n "$a" ] && archs="$a"; fi
                   fields=$(jq -nc --arg channel "${REPO_TYPE}" --arg version "${CV}" --arg buildnum "${CBN}" --arg archs "${archs}" --arg actor "${ACTOR}" --arg unix_ts "${unix_ts}" --arg fallback_ts "${fallback_ts}" '[{title:"Channel",value:("`"+$channel+"`")},{title:"Version",value:("`"+$version+"`")},{title:"Build #",value:("`"+$buildnum+"`")},{title:"Archs",value:("`"+$archs+"`")},{title:"Triggered by",value:$actor},{title:"When",value:("<!date^"+$unix_ts+"^{date_short_pretty} at {time}|"+$fallback_ts+">")}]')
-                  result_fields=$(jq -nc --arg dnf "${PUSH_DNF_RESULT}" --arg apt "${PUSH_APT_RESULT}" '[{title:"Push DNF",value:("`"+$dnf+"`")},{title:"Push APT",value:("`"+$apt+"`")}]')
+                  # Results table, as in pgedge-enterprise-packages. Only SLES
+                  # has an install test here.
+                  r() { echo "${1:-skipped}"; }
+                  if [ "${HAS_SLES:-false}" = "true" ]; then z_push=$(r "${PUSH_ZYPPER_RESULT}"); z_test=$(r "${TEST_ZYPPER_RESULT}"); else z_push="N/A"; z_test="N/A"; fi
+                  row() { printf '%-9s %-11s %-21s %s' "$1" "$2" "$3" "$4"; }
+                  results_lines=$(jq -nc \
+                      --arg h "$(row Results 'EL (dnf)' 'Debian/Ubuntu (apt)' 'SLES (zypper)')" \
+                      --arg p "$(row Push "$(r "${PUSH_DNF_RESULT}")" "$(r "${PUSH_APT_RESULT}")" "$z_push")" \
+                      --arg t "$(row Test N/A N/A "$z_test")" \
+                      '[$h, $p, $t]')
+                  echo "$results_lines" | jq -r '.[]'
+                  result_fields='[]'
                   dnf_paths=$(jq -c '.backups.dnf // []' aggregated/manifest.json); apt_paths=$(jq -c '.backups.apt // []' aggregated/manifest.json)
-                  code_sections=$(jq -nc --argjson dnf "${dnf_paths}" --argjson apt "${apt_paths}" '[{title:"DNF backup paths",lines:$dnf},{title:"APT backup paths",lines:$apt}]')
+                  code_sections=$(jq -nc --argjson res "${results_lines}" --argjson dnf "${dnf_paths}" --argjson apt "${apt_paths}" '[{title:"Results",lines:$res},{title:"DNF backup paths",lines:$dnf},{title:"APT backup paths",lines:$apt}]')
+                  zypper_paths=$(jq -c '.backups.zypper // []' aggregated/manifest.json)
+                  if [ "${zypper_paths}" != "[]" ]; then
+                      code_sections=$(jq -c --argjson z "${zypper_paths}" '. + [{title:"ZYPPER backup paths", lines:$z}]' <<<"${code_sections}")
+                  fi
                   { echo "status=${status}"; echo "subject<<__S__"; echo "${subject}"; echo "__S__"; echo "fields<<__F__"; echo "${fields}"; echo "__F__"; echo "result_fields<<__RF__"; echo "${result_fields}"; echo "__RF__"; echo "code_sections<<__CS__"; echo "${code_sections}"; echo "__CS__"; } >> "$GITHUB_OUTPUT"
             - name: Publish manifest + Slack notification
               uses: ./.github/actions/pgedge-build-publisher
@@ -426,7 +728,7 @@ jobs:
                   s3_backup_bucket: ${{ secrets.S3_BACKUP_BUCKET_NAME }}
                   repo_type:        ${{ needs.determine-repo-type.outputs.repo-type }}
                   component_name:   ${{ env.COMPONENT_NAME }}
-                  skip_publish: ${{ needs.push-dnf.result != 'success' && needs.push-apt.result != 'success' }}
+                  skip_publish: ${{ needs.push-dnf.result != 'success' && needs.push-apt.result != 'success' && needs.push-zypper-rpm.result != 'success' }}
                   status: ${{ steps.compose_slack.outputs.status }}
                   push_dnf_result: ${{ needs.push-dnf.result }}
                   push_apt_result: ${{ needs.push-apt.result }}

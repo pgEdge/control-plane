@@ -28,7 +28,7 @@ sboms:
 
 # rpm/deb packages — one nfpm entry per target distro. The binary is static
 # (CGO_ENABLED=0), so the SAME cross-compiled amd64/arm64 binaries are packaged
-# for every distro; we only stamp a per-distro tag (rpm Release .el9/.el10; deb
+# for every distro; we only stamp a per-distro tag (rpm Release .el9/.el10/.sles15; deb
 # codename in the revision, e.g. 1.noble). Common fields live on the el9 anchor
 # and merge into the rest; each entry overrides only id / formats / release.
 # The VERSION comes from the (normalised) tag the CircleCI release job passes to
@@ -121,6 +121,10 @@ nfpms:
   - <<: *nfpm_defaults
     id: el10
     release: "1.el10"
+  # SLES 15 (same RPM; zypper repo, release tag .sles15)
+  - <<: *nfpm_defaults
+    id: sles15
+    release: "1.sles15"
   # --- DEB (codename in the revision) ---
   - <<: *nfpm_defaults
     id: jammy
