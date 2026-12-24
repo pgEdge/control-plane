@@ -40,6 +40,9 @@ concurrency:
 
 env:
     TAG: ${{ github.event.release.tag_name || github.ref_name }}
+    # Temporary: SLES on x86_64 only until we release SLES on arm64. Then set
+    # "x86_64 aarch64" and drop the sles15.aarch64 rm in .circleci/config.yml.
+    SLES_ARCHS: x86_64
 
 jobs:
     # =========================================================================
@@ -135,6 +138,10 @@ jobs:
                               '. + [{family:"rpm",component:$comp,component_version:$cv,image:$img,arch:$arch,os_version:$osv,backup_path:$bp,timestamp:$ts,repo_type:$rt}]' <<<"$dnf_cells")"
                       elif [[ "$n" =~ \.sles([0-9]+)\.([a-z0-9_]+)\.rpm$ ]]; then
                           major="${BASH_REMATCH[1]}"; arch="${BASH_REMATCH[2]}"
+                          if [[ " ${SLES_ARCHS} " != *" ${arch} "* ]]; then
+                              echo "Skipping $n: SLES arch ${arch} is not in SLES_ARCHS (${SLES_ARCHS})"
+                              continue
+                          fi
                           # SLES major → the BCI service pack the install test uses.
                           case "$major" in
                               15) sp=15.7 ;;
@@ -310,7 +317,10 @@ jobs:
               run: |
                   set -euo pipefail
                   mkdir -p "$DEST"
-                  gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "*.sles${MAJOR}.*.rpm" --dir "$DEST"
+                  # Only the arches in SLES_ARCHS, as planned.
+                  for arch in $SLES_ARCHS; do
+                      gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "*.sles${MAJOR}.${arch}.rpm" --dir "$DEST"
+                  done
                   rm -f "$DEST"/*.src.rpm
                   n=$(find "$DEST" -name '*.rpm' | wc -l)
                   echo "RPMs: $n"; ls -l "$DEST"

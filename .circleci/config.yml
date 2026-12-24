@@ -424,6 +424,10 @@ jobs:
             GORELEASER_CURRENT_TAG=${PKG_TAG} goreleaser release \
               --clean --skip=publish,announce,validate,sbom
 
+            # Temporary: no SLES aarch64 package until we release SLES on arm64.
+            # Remove this line, and widen SLES_ARCHS in publish.yml, to add it.
+            rm -f dist/*.sles15.aarch64.rpm
+
             # Sign the rpms with the RPM key (debs are signed later at the apt
             # repo by reprepro, not per-file). rpm's default %__gpg is gpg2,
             # which is absent on Ubuntu — point it at the real gpg.
