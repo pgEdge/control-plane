@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"net"
 	"net/netip"
@@ -138,9 +139,10 @@ const (
 	OSFamilyUnknown OSFamily = "unknown"
 	OSFamilyRedHat  OSFamily = "redhat"
 	OSFamilyDebian  OSFamily = "debian"
+	OSFamilySUSE    OSFamily = "suse"
 )
 
-var knownOSFamilies = ds.NewSet(OSFamilyRedHat, OSFamilyDebian)
+var knownOSFamilies = ds.NewSet(OSFamilyRedHat, OSFamilyDebian, OSFamilySUSE)
 
 type SystemD struct {
 	OSFamily        OSFamily          `koanf:"os_family" json:"os_family,omitempty"`
@@ -199,6 +201,9 @@ func (s SystemD) PgBinDir(pgMajor string) string {
 	switch s.OSFamily {
 	case OSFamilyRedHat:
 		return fmt.Sprintf("/usr/pgsql-%s/bin", pgMajor)
+	case OSFamilySUSE:
+		// pgEdge's SUSE packages use the RHEL layout.
+		return fmt.Sprintf("/usr/pgsql-%s/bin", pgMajor)
 	case OSFamilyDebian:
 		return filepath.Join("/usr/lib/postgresql", pgMajor, "bin")
 	default:
@@ -213,6 +218,9 @@ func (s SystemD) InstanceDataBaseDir(pgMajor string) string {
 	}
 	switch s.OSFamily {
 	case OSFamilyRedHat:
+		return filepath.Join("/var/lib/pgsql", pgMajor)
+	case OSFamilySUSE:
+		// pgEdge's SUSE packages use the RHEL layout.
 		return filepath.Join("/var/lib/pgsql", pgMajor)
 	case OSFamilyDebian:
 		return filepath.Join("/var/lib/postgresql", pgMajor)
@@ -608,14 +616,19 @@ func getShortHostname() (string, error) {
 }
 
 func getOSFamily() OSFamily {
-	osFamily := OSFamilyUnknown
 	file, err := os.Open("/etc/os-release")
 	if err != nil {
-		return osFamily
+		return OSFamilyUnknown
 	}
 	defer file.Close()
 
-	scanner := bufio.NewScanner(file)
+	return osFamilyFromOSRelease(file)
+}
+
+// osFamilyFromOSRelease reads the ID and ID_LIKE lines of an os-release file.
+func osFamilyFromOSRelease(r io.Reader) OSFamily {
+	osFamily := OSFamilyUnknown
+	scanner := bufio.NewScanner(r)
 	for scanner.Scan() {
 		line := scanner.Text()
 		if strings.HasPrefix(line, "ID=") || strings.HasPrefix(line, "ID_LIKE=") {
@@ -625,6 +638,11 @@ func getOSFamily() OSFamily {
 			}
 			if strings.Contains(line, "rhel") || strings.Contains(line, "fedora") {
 				osFamily = OSFamilyRedHat
+				break
+			}
+			// SLES: ID="sles", ID_LIKE="suse"; openSUSE: ID_LIKE="suse opensuse".
+			if strings.Contains(line, "suse") || strings.Contains(line, "sles") {
+				osFamily = OSFamilySUSE
 				break
 			}
 		}

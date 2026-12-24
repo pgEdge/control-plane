@@ -1,0 +1,3 @@
+kind: Added
+body: Added support for SUSE Linux Enterprise Server 15 hosts that use the systemd orchestrator. The Control Plane now detects SUSE from `/etc/os-release` as the new `suse` OS family, which uses the same default Postgres paths as RHEL-like distributions, and releases include an RPM package for SLES 15.
+time: 2026-12-24T00:00:00.000000+00:00
